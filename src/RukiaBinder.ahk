@@ -3813,8 +3813,10 @@ SendReplacement(text) {
         SendLiteralText(SubStr(text, pos))
 }
 SendLiteralText(text) {
-    chunkSize := 500
     total := StrLen(text)
+    ; Large custom templates can outrun the client even when SendInput accepts a batch.
+    chunkSize := total > 2000 ? 160 : 500
+    pause := total > 2000 ? 35 : 15
     pos := 1
     while pos <= total {
         length := Min(chunkSize, total - pos + 1)
@@ -3827,7 +3829,7 @@ SendLiteralText(text) {
         SendText(SubStr(text, pos, length))
         pos += length
         if pos <= total
-            Sleep(15) ; Give the destination time to drain its input queue.
+            Sleep(pause)
     }
 }
 CopyToClipboard(sender, id, text) {

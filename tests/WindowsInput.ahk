@@ -26,8 +26,9 @@ try {
     AssertClipboard(before, testClipboard)
 
     field.Value := ""
-    longText := RepeatText("а", 499) "🎮" RepeatText(" длинный шаблон", 395)
+    longText := RepeatText("а", 159) "🎮" RepeatText(" длинный шаблон", 418)
     SendReplacement(longText)
+    AssertClipboard(before, testClipboard)
     WaitForValue(field, longText)
     AssertClipboard(before, testClipboard)
 
@@ -58,7 +59,7 @@ RepeatText(text, count) {
     return value
 }
 WaitForValue(field, expected) {
-    deadline := A_TickCount + 2500
+    deadline := A_TickCount + 5000
     while StrReplace(field.Value, "`r") != expected {
         if A_TickCount >= deadline
             throw Error("Unexpected text input. Expected " StrLen(expected) " UTF-16 units, got " StrLen(field.Value))
