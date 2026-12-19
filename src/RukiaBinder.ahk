@@ -2179,7 +2179,7 @@ LoadUsage()
 LoadTriggers()
 G_Env := WebView2.CreateEnvironmentAsync(0, G_Root "\webview", "", EnsureLoader()).await()
 G_Gui := Gui("-Caption +Resize +MinSize560x400", G_AppName)
-G_Gui.BackColor := "120D0B"
+G_Gui.BackColor := "111525"
 G_Gui.OnEvent("Size", ResizeMain)
 G_Gui.OnEvent("Close", (*) => HideBinder())
 OnMessage(0x83, HideTopResizeBorder)
@@ -2238,6 +2238,9 @@ DirCreate(G_UiDir "\assets\fonts")
 DirCreate(G_Root "\data")
 FileInstall("..\ui\index.html", G_UiDir "\index.html", 1)
 FileInstall("..\ui\overlay.html", G_UiDir "\overlay.html", 1)
+FileInstall("..\ui\theme.css", G_UiDir "\theme.css", 1)
+FileInstall("..\ui\design.css", G_UiDir "\design.css", 1)
+FileInstall("..\ui\overlay.css", G_UiDir "\overlay.css", 1)
 FileInstall("..\ui\scraper.js", G_UiDir "\scraper.js", 1)
 FileInstall("..\ui\assets\rukia.png", G_UiDir "\assets\rukia.png", 1)
 FileInstall("..\ui\assets\rukia_side.png", G_UiDir "\assets\rukia_side.png", 1)
@@ -2361,7 +2364,7 @@ try core.Settings.AreDevToolsEnabled := false
 try core.Settings.AreBrowserAcceleratorKeysEnabled := false
 try core.Settings.IsZoomControlEnabled := false
 if ctrl
-try ctrl.DefaultBackgroundColor := 0xFF0E0E0E
+try ctrl.DefaultBackgroundColor := 0xFF111525
 }
 ResizeMain(guiObj, minMax, width, height) {
 global G_Ctrl
@@ -2390,7 +2393,7 @@ CreateOverlay() {
 global G_AppName, G_Env, G_Root, G_OverlayGui, G_OverlayCtrl, G_OverlayCore
 dims := OverlayDimensions()
 G_OverlayGui := Gui("-Caption +AlwaysOnTop +ToolWindow", G_AppName " — быстрое меню")
-G_OverlayGui.BackColor := "0E0E0E"
+G_OverlayGui.BackColor := "101322"
 G_OverlayGui.OnEvent("Size", ResizeOverlay)
 G_OverlayGui.OnEvent("Close", (*) => HideOverlay())
 G_OverlayGui.Show("x-4200 y-4200 w" dims["width"] " h" dims["height"] " NoActivate")

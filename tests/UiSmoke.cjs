@@ -7,7 +7,7 @@ const { chromium } = require(process.env.RUKIA_PLAYWRIGHT_MODULE || 'playwright'
 const root = path.resolve(__dirname, '..');
 const pages = ['home', 'stats', 'triggers', 'zones', 'items', 'weapons', 'rules', 'info', 'custom', 'settings'];
 const panes = ['profile', 'appearance', 'week', 'sources', 'cards', 'system'];
-const types = { '.html': 'text/html', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png' };
+const types = { '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png' };
 const weaponFixture = { total: 1, weapons: [{ name: 'Тестовый предмет', code: 'weapon_test', kind: 'pistol', damageBody: 22 }] };
 
 async function serve(request, response) {
@@ -28,6 +28,9 @@ async function serve(request, response) {
 
 async function checkView(page, name) {
     assert.equal(await page.locator('.view.active').getAttribute('id'), `view-${name}`);
+    const active = page.locator(`[data-view="${name}"]`);
+    assert.equal(await active.getAttribute('aria-current'), 'page');
+    assert.equal((await page.locator('#pageHeading').textContent()).trim(), (await active.locator('span').first().textContent()).trim());
     const clipped = await page.locator('#content').evaluate(element => element.scrollWidth > element.clientWidth + 1);
     assert.equal(clipped, false, `Horizontal overflow in ${name} at ${page.viewportSize().width}px`);
 }
@@ -52,6 +55,7 @@ async function main() {
         });
         await page.goto(`${origin}/ui/index.html`);
         await page.waitForFunction(() => typeof window.deliver === 'function');
+        assert.equal(await page.locator('.shell').evaluate(element => getComputedStyle(element).getPropertyValue('--accent').trim()), '#c0b2ff');
         await page.evaluate(() => window.deliver({
             type: 'state', enabled: 1, gender: 'male',
             triggers: [{ trigger: 'test', text: 'Тестовая строка', category: 'Прочее', uses: 0 }],
@@ -77,16 +81,39 @@ async function main() {
         }
         await page.evaluate(() => window.deliver({ type: 'navigate', view: 'triggers' }));
         await page.locator('#globalSearch').fill('test');
+        const boxes = await page.locator('.trigger-head span').evaluateAll(cells => cells.map(cell => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const rect = range.getBoundingClientRect();
+            return { left: rect.left, right: rect.right };
+        }));
+        assert(boxes.every((box, index) => !index || box.left > boxes[index - 1].right), 'Trigger headers overlap');
+        assert.equal(await page.locator('.trigger-category').first().isVisible(), true);
         await page.locator('#triggerRows .copy-button').first().click();
         assert.equal(await page.evaluate(() => window.lastCopied), 'Тестовая строка');
         await page.locator('#navToggle').click();
         await page.locator('#sideNewTrigger').click();
         assert.equal(await page.locator('.modal:visible').count(), 1);
+        assert.equal(await page.locator('.workspace').getAttribute('inert'), null);
+        assert.equal(await page.locator('.shell').getAttribute('inert'), '');
+        assert.equal(await page.locator('#triggerKeyInput').evaluate(input => input === document.activeElement), true);
+        await page.locator('#cancelTrigger').focus();
+        await page.keyboard.press('Tab');
+        assert.equal(await page.locator('#triggerModalClose').evaluate(button => button === document.activeElement), true);
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('.modal:visible').count(), 0);
+
+        await page.evaluate(() => window.deliver({ type: 'navigate', view: 'items' }));
+        await page.locator('#itemGrid .item-open-button').first().press('Enter');
+        await page.locator('#guideModalClose').waitFor();
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#itemGrid .item-open-button').first().evaluate(button => button === document.activeElement), true);
         assert.deepEqual(errors, []);
 
         await page.goto(`${origin}/ui/overlay.html`);
         for (const [width, height] of [[760, 500], [620, 410], [500, 340], [350, 280]]) {
             await page.setViewportSize({ width, height });
+            await page.locator('#ruleFilters').selectOption('all');
             await page.locator('#search').fill('Правила');
             await page.waitForSelector('[data-copy-rule]');
             await page.locator('[data-copy-rule]').first().click();

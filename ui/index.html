@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Rukia Binder</title>
   <style>
+    @layer legacy {
     :root {
       color-scheme: light;
       --bg: #d5d5d5;
@@ -1618,16 +1619,22 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
+    }
   </style>
+  <link rel="stylesheet" href="theme.css?v=3.27">
+  <link rel="stylesheet" href="design.css?v=3.27">
 </head>
 <body class="hud ui-dark">
   <div class="shell">
+    <button class="nav-scrim" id="navScrim" type="button" aria-label="Закрыть меню" tabindex="-1"></button>
     <aside class="sidebar" id="sidebar">
       <div class="brand">
+        <img class="brand-mark" src="assets/rukia.png" alt="" width="40" height="40">
         <div class="brand-copy">
-          <div class="brand-name">BINDER</div>
-          <div class="brand-sub">MAJESTIC RP</div>
+          <div class="brand-name">Rukia Binder</div>
+          <div class="brand-sub">Majestic RP</div>
         </div>
+        <button class="window-btn nav-close" id="navClose" type="button" aria-label="Закрыть меню">×</button>
         <span id="brandCount" hidden>—</span>
       </div>
       <div class="sidebar-inner">
@@ -1635,7 +1642,7 @@
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3.4" y="3.4" width="17.2" height="17.2" rx="3"/><path d="M12 8.4v7.2M8.4 12h7.2"/></svg>
           <span>Новый триггер</span>
         </button>
-        <div class="side-sep"></div>
+        <div class="nav-caption">Рабочее место</div>
         <button class="nav-button" data-view="home">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 10.4 12 3.8l8.4 6.6V19a1.7 1.7 0 0 1-1.7 1.7H5.3A1.7 1.7 0 0 1 3.6 19z"/><path d="M9.6 20.7v-6.3h4.8v6.3"/></svg>
           <span>Главная</span>
@@ -1649,7 +1656,7 @@
           <span>Триггеры</span>
           <b class="nav-badge" id="triggerBadge">0</b>
         </button>
-        <div class="side-sep"></div>
+        <div class="nav-caption">Справочники</div>
         <div class="side-group" data-group="items">
           <button class="nav-button group-head" data-view="items">
             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.2 8.2 4.3v9L12 20.8l-8.2-4.3v-9z"/><path d="m3.8 7.5 8.2 4.3 8.2-4.3M12 11.8v9"/></svg>
@@ -1686,18 +1693,15 @@
           <span id="customSectionNavLabel">Мои карточки</span>
           <b class="nav-badge" id="customSectionCount">0</b>
         </button>
-        <div class="side-sep"></div>
+        <div class="nav-caption">Приложение</div>
         <button class="nav-button" data-view="settings">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M12 3.4v2.3M12 18.3v2.3M20.6 12h-2.3M5.7 12H3.4M18.1 5.9l-1.6 1.6M7.5 16.5l-1.6 1.6M18.1 18.1l-1.6-1.6M7.5 7.5 5.9 5.9"/></svg>
           <span>Настройки</span>
         </button>
       </div>
       <div class="sidebar-status">
-        <div class="sidebar-sign">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.4a7.6 7.6 0 0 1-7.6 7.6H8.6L4 22.6v-4.4A7.6 7.6 0 0 1 8.6 4.8h4.8A7.6 7.6 0 0 1 21 12.4Z"/><path d="M9 12.3h.01M12.5 12.3h.01M16 12.3h.01"/></svg>
-          <span>ds - <b>skifzytsarev</b></span>
-        </div>
-        <div class="version">BINDER · 3.27</div>
+        <div class="sidebar-engine" id="sidebarEngine"><span class="status-dot"></span><span id="sidebarEngineLabel">Триггеры включены</span></div>
+        <div class="version" title="Discord: skifzytsarev">v3.27 · Windows</div>
       </div>
     </aside>
 
@@ -1707,7 +1711,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div class="title-drag" id="titleDrag">
-          <div class="page-heading" id="pageHeading">Главная</div>
+          <h1 class="page-heading" id="pageHeading" tabindex="-1">Главная</h1>
           <div class="page-subtitle" id="pageSubtitle">Обзор работы биндера</div>
         </div>
         <div class="top-actions">
@@ -1719,7 +1723,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 5.5v13M4 15.5l3 3 3-3M17 18.5v-13M14 8.5l3-3 3 3"/></svg>
           </button>
           <label class="top-search">
-            <input id="globalSearch" autocomplete="off" spellcheck="false" placeholder="Поиск">
+            <input id="globalSearch" autocomplete="off" spellcheck="false" aria-label="Поиск в текущем разделе" placeholder="Поиск">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           </label>
           </div>
@@ -1733,12 +1737,19 @@
       <div class="content" id="content" tabindex="0">
         <section class="view active" id="view-home">
           <div class="hud-home">
+          <div class="dashboard-column dashboard-main">
           <article class="card hud-report">
-            <div class="hud-report-top"><span class="hud-kicker">Репорты / сегодня</span><span class="hud-kicker" id="todayDate"></span></div>
-            <div class="hud-report-main"><strong class="home-report-value" id="todayReports">0</strong><span class="hud-report-goal" id="goalValue">0 / 250</span></div>
-            <div class="progress hud-progress"><i id="goalProgress"></i></div>
-            <div class="hud-report-meta"><span id="goalPercent">0%</span><span id="goalRemaining">Осталось 250</span></div>
-            <div class="hud-week" id="homeWeek" aria-label="Репорты за последние 7 дней"></div>
+            <div class="report-hero">
+              <img class="report-art" src="assets/rukia_side.png" alt="">
+              <div class="hud-report-top"><span class="hud-kicker">Репорты сегодня</span><span class="hud-kicker" id="todayDate"></span></div>
+              <div class="hud-report-main"><strong class="home-report-value" id="todayReports">0</strong><span class="hud-report-goal" id="goalValue">из 250</span></div>
+              <div class="progress hud-progress"><i id="goalProgress"></i></div>
+              <div class="hud-report-meta"><span id="goalPercent">0%</span><span id="goalRemaining">Осталось 250</span></div>
+            </div>
+            <div class="report-history">
+              <div class="card-label">Последние 7 дней</div>
+              <div class="hud-week" id="homeWeek" aria-label="Репорты за последние 7 дней"></div>
+            </div>
             <div class="hud-mini">
               <div><span>Всего</span><b id="tileTotal">0</b></div>
               <div><span>В среднем</span><b id="tileAverage">0</b><small id="tileAverageNote"></small></div>
@@ -1746,13 +1757,19 @@
             </div>
             <span id="tileToday" hidden></span><span id="tileTodayNote" hidden></span>
           </article>
+          <article class="card hud-log">
+            <div class="section-head"><div class="card-label">Журнал</div><span class="section-meta" id="recentMeta"></span></div>
+            <div class="home-list" id="recentList"></div>
+          </article>
+          </div>
+          <div class="dashboard-column dashboard-aside">
           <article class="card engine-card hud-engine">
             <div class="engine-copy">
-              <div class="card-label">Движок</div>
+              <div class="card-label">Подстановка текста</div>
               <div class="card-value compact" id="engineLabel">Активен</div>
               <div class="home-engine-meta"><b id="homeTriggerCount">0</b> триггеров · F8 открывает биндер</div>
             </div>
-            <button class="toggle on" id="engineToggle" aria-label="Переключить триггеры"></button>
+            <button class="toggle on" id="engineToggle" role="switch" aria-checked="true" aria-label="Подстановка по триггерам"></button>
           </article>
           <article class="card login-card punishment-card">
             <div class="login-head">
@@ -1785,14 +1802,11 @@
               </div>
             </div>
           </article>
-          <article class="card hud-log">
-            <div class="section-head"><div class="card-label">Журнал</div><span class="section-meta" id="recentMeta"></span></div>
-            <div class="home-list" id="recentList"></div>
-          </article>
           <article class="card hud-popular">
             <div class="section-head"><div class="card-label">Частые триггеры</div><span class="section-meta" id="popularMeta"></span></div>
             <div class="home-list" id="popularList"></div>
           </article>
+          </div>
           </div>
         </section>
 
@@ -1810,7 +1824,6 @@
             <article class="card mini-card"><div class="card-label">Дней выполнена цель</div><div class="card-value" id="goalDays">0</div><div class="card-note">в выбранном периоде</div></article>
           </div>
 
-          <div class="section-title-row"><div class="section-title">График</div></div>
           <article class="card chart-card">
             <div class="chart-head"><div class="chart-title">Закрытые репорты</div><div class="chart-total" id="chartTotal">Всего: 0</div><div class="chart-legend">Репорты</div></div>
             <div class="chart-wrap" id="chartWrap">
@@ -1832,9 +1845,9 @@
           </div>
           <div class="category-row" id="categoryRow"></div>
           <div class="trigger-table">
-            <div class="trigger-head"><span>Триггер</span><span>Категория</span><span>Результат</span><span>Запуски</span><span>Действия</span></div>
+            <div class="trigger-head"><span>Триггер</span><span>Результат</span><span>Запуски</span><span>Действия</span></div>
             <div id="triggerRows"></div>
-            <div class="table-note" id="triggerNote"></div>
+            <div class="table-note" id="triggerNote" role="status"></div>
           </div>
         </section>
 
@@ -1967,23 +1980,19 @@
         <section class="view" id="view-settings">
           <div class="settings-board">
             <aside class="settings-rail">
-              <div class="settings-rail-kicker">Панель управления</div>
-              <div class="settings-rail-title">Настройки</div>
               <nav class="settings-tabs" aria-label="Разделы настроек">
-                <button class="settings-tab active" data-settings-tab="profile"><span class="settings-tab-num">01</span><span class="settings-tab-copy"><b>Профиль</b><small>Имена и нормы</small></span></button>
-                <button class="settings-tab" data-settings-tab="appearance"><span class="settings-tab-num">02</span><span class="settings-tab-copy"><b>Оформление</b><small>Стиль интерфейса</small></span></button>
-                <button class="settings-tab" data-settings-tab="week"><span class="settings-tab-num">03</span><span class="settings-tab-copy"><b>Неделя</b><small>Ручная статистика</small></span></button>
-                <button class="settings-tab" data-settings-tab="sources"><span class="settings-tab-num">04</span><span class="settings-tab-copy"><b>Справочники</b><small>Данные и обновления</small></span></button>
-                <button class="settings-tab" data-settings-tab="cards"><span class="settings-tab-num">05</span><span class="settings-tab-copy"><b>Карточки</b><small>Личный конструктор</small></span></button>
-                <button class="settings-tab" data-settings-tab="system"><span class="settings-tab-num">06</span><span class="settings-tab-copy"><b>Система</b><small>Файлы и клавиши</small></span></button>
+                <button class="settings-tab active" data-settings-tab="profile"><span class="settings-tab-copy"><b>Профиль</b></span></button>
+                <button class="settings-tab" data-settings-tab="appearance"><span class="settings-tab-copy"><b>Оформление</b></span></button>
+                <button class="settings-tab" data-settings-tab="week"><span class="settings-tab-copy"><b>Неделя</b></span></button>
+                <button class="settings-tab" data-settings-tab="sources"><span class="settings-tab-copy"><b>Справочники</b></span></button>
+                <button class="settings-tab" data-settings-tab="cards"><span class="settings-tab-copy"><b>Карточки</b></span></button>
+                <button class="settings-tab" data-settings-tab="system"><span class="settings-tab-copy"><b>Система</b></span></button>
               </nav>
-              <div class="settings-local-note"><b>Всё остаётся на компьютере</b>Профиль, статистика и оформление сохраняются только локально.</div>
             </aside>
 
             <div class="settings-main">
               <section class="settings-pane active" data-settings-pane="profile">
                 <header class="settings-pane-head">
-                  <span class="settings-pane-step">01</span>
                   <div class="settings-pane-copy"><h2>Профиль и нормы</h2><p>Данные подставляются в шаблоны, а цель каждого дня используется на главной и в статистике.</p></div>
                   <span class="settings-live-badge">Сохранение кнопкой</span>
                 </header>
@@ -2026,7 +2035,6 @@
 
               <section class="settings-pane" data-settings-pane="appearance">
                 <header class="settings-pane-head">
-                  <span class="settings-pane-step">02</span>
                   <div class="settings-pane-copy"><h2>Оформление</h2><p>Готовые стили меняют весь интерфейс. Точная палитра остаётся доступна ниже.</p></div>
                   <span class="settings-live-badge">Применяется сразу</span>
                 </header>
@@ -2042,13 +2050,14 @@
                     </section>
                     <section class="settings-section">
                       <div class="settings-section-head"><div><h3>Предпросмотр</h3><p>Основные поверхности и контраст выбранной палитры.</p></div></div>
-                      <div class="appearance-preview" aria-hidden="true"><div class="preview-top"><i></i><span>Главная / Настройки</span></div><div class="preview-body"><div class="preview-side"><i></i><i></i><i></i></div><div class="preview-paper"><b>Карточка интерфейса</b><span></span><span></span><button>Подтвердить</button></div></div></div>
+                      <div class="appearance-preview" inert aria-hidden="true"><div class="preview-top"><i></i><span>Настройки</span></div><div class="preview-body"><div class="preview-side"><i></i><i></i><i></i></div><div class="preview-paper"><b>Карточка интерфейса</b><span></span><span></span><button>Подтвердить</button></div></div></div>
                     </section>
                   </div>
                   <section class="settings-section">
                     <div class="settings-section-head"><div><h3>Палитра</h3><p>Готовые гаммы интерфейса. Раскладка и шрифты у всех одинаковые.</p></div></div>
                     <div class="preset-grid hud-presets" id="themePresets">
-                      <button class="theme-preset" data-theme-preset="ember"><span class="preset-swatch"><i style="background:#1c1512"></i><i style="background:#ff7a2f"></i><i style="background:#ffc15c"></i></span><b>Закат</b><small>Тёплый, по умолчанию</small></button>
+                      <button class="theme-preset" data-theme-preset="moon"><span class="preset-swatch"><i style="background:#191f33"></i><i style="background:#c0b2ff"></i><i style="background:#83e7c2"></i></span><b>Лунный свет</b><small>Палитра по умолчанию</small></button>
+                      <button class="theme-preset" data-theme-preset="ember"><span class="preset-swatch"><i style="background:#1c1512"></i><i style="background:#ff7a2f"></i><i style="background:#ffc15c"></i></span><b>Закат</b><small>Тёплая палитра</small></button>
                       <button class="theme-preset" data-theme-preset="acid"><span class="preset-swatch"><i style="background:#151517"></i><i style="background:#d7ff3a"></i><i style="background:#d7ff3a"></i></span><b>Кислота</b><small>Резкий и контрастный</small></button>
                       <button class="theme-preset" data-theme-preset="vice"><span class="preset-swatch"><i style="background:#191327"></i><i style="background:#ff4fa3"></i><i style="background:#42e2ff"></i></span><b>Неон</b><small>Ночная GTA</small></button>
                       <button class="theme-preset" data-theme-preset="cobalt"><span class="preset-swatch"><i style="background:#10172b"></i><i style="background:#5b86ff"></i><i style="background:#9df0ff"></i></span><b>Кобальт</b><small>Спокойный синий</small></button>
@@ -2261,15 +2270,15 @@
         { key:'mon', label:'Пн' }, { key:'tue', label:'Вт' }, { key:'wed', label:'Ср' }, { key:'thu', label:'Чт' },
         { key:'fri', label:'Пт' }, { key:'sat', label:'Сб' }, { key:'sun', label:'Вс' }
       ];
-      // Палитры HUD. «Закат» — стиль по умолчанию; остальные выбираются в «Оформлении».
       const HUD_PALETTES = {
+        moon:   { name:'Лунный свет', colors:{ bg:'#111525', sidebar:'#101322', panel:'#111525', 'surface-2':'#252d46', line:'#36405b', paper:'#191f33', ink:'#f0f2ff', text:'#f0f2ff', muted:'#aab3cc', accent:'#c0b2ff', green:'#83e7c2', blue:'#a2c9ff', 'brand-gold':'#9ee4d7' } },
         ember:  { name:'Закат',  colors:{ bg:'#120d0b', sidebar:'#0e0a08', panel:'#120d0b', 'surface-2':'#251b16', line:'#382a22', paper:'#1c1512', ink:'#f4eae3', text:'#f4eae3', muted:'#b09d90', accent:'#ff7a2f', green:'#8bd17c', blue:'#7fb2ff', 'brand-gold':'#ffc15c' } },
         acid:   { name:'Кислота', colors:{ bg:'#0b0b0c', sidebar:'#080809', panel:'#0b0b0c', 'surface-2':'#1a1a1d', line:'#2a2a2e', paper:'#151517', ink:'#ededed', text:'#ededed', muted:'#9a9aa2', accent:'#d7ff3a', green:'#7ee08a', blue:'#7fb2ff', 'brand-gold':'#d7ff3a' } },
         vice:   { name:'Неон',   colors:{ bg:'#0f0b18', sidebar:'#0b0812', panel:'#0f0b18', 'surface-2':'#221a35', line:'#352a4f', paper:'#191327', ink:'#f1ecfa', text:'#f1ecfa', muted:'#a79cc2', accent:'#ff4fa3', green:'#7ee0b0', blue:'#42e2ff', 'brand-gold':'#42e2ff' } },
         cobalt: { name:'Кобальт', colors:{ bg:'#090d18', sidebar:'#070a12', panel:'#090d18', 'surface-2':'#172140', line:'#25325a', paper:'#10172b', ink:'#e8edff', text:'#e8edff', muted:'#93a0cc', accent:'#5b86ff', green:'#6fdca0', blue:'#9df0ff', 'brand-gold':'#9df0ff' } },
         mint:   { name:'Бирюза', colors:{ bg:'#0a1110', sidebar:'#070d0c', panel:'#0a1110', 'surface-2':'#162421', line:'#24382f', paper:'#111b19', ink:'#e6f4ef', text:'#e6f4ef', muted:'#91aaa2', accent:'#3df2c2', green:'#3df2c2', blue:'#7fb2ff', 'brand-gold':'#f2e94e' } }
       };
-      const THEME_DEFAULTS = Object.assign({}, HUD_PALETTES.ember.colors);
+      const THEME_DEFAULTS = HUD_PALETTES.moon.colors;
       const THEME_PRESETS = Object.fromEntries(Object.entries(HUD_PALETTES).map(([key, p]) => [key, { ui:'dark', name:p.name, colors:Object.assign({}, p.colors) }]));
 
       const state = {
@@ -2310,6 +2319,33 @@
       function esc(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c])); }
       function send(payload) { if (window.BinderHost) window.BinderHost.send(payload); }
       function toast(message) { const node = byId('toast'); node.textContent = message; node.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => node.classList.remove('show'), 2600); }
+      const dialogInvokers = new WeakMap();
+      function showDialog(dialog, focus = dialog.querySelector('.modal-close')) {
+        dialogInvokers.set(dialog, document.activeElement);
+        dialog.classList.add('open');
+        dialog.setAttribute('aria-hidden', 'false');
+        document.querySelector('.shell').inert = true;
+        focus?.focus();
+      }
+      function dismissDialog(dialog) {
+        dialog.classList.remove('open');
+        dialog.setAttribute('aria-hidden', 'true');
+        document.querySelector('.shell').inert = false;
+        const invoker = dialogInvokers.get(dialog);
+        (invoker?.getClientRects().length ? invoker : byId('pageHeading')).focus({ preventScroll:true });
+      }
+      document.addEventListener('keydown', event => {
+        if (event.key !== 'Tab') return;
+        const dialog = document.querySelector('.modal-backdrop.open');
+        if (!dialog) return;
+        const controls = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], summary')]
+          .filter(control => control.getClientRects().length && control.tabIndex >= 0);
+        const first = controls[0], last = controls.at(-1);
+        if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        }
+      });
       function lower(value) { return String(value ?? '').toLocaleLowerCase('ru-RU'); }
       function plural(value, forms) {
         const n = Math.abs(Number(value)) % 100, d = n % 10;
@@ -2404,7 +2440,7 @@
         renderThemeColors();
         renderUiMode();
         renderThemePresets();
-        toast('Палитра «Закат» восстановлена');
+        toast('Палитра «Лунный свет» восстановлена');
       }
 
       function themePresetActive(preset) {
@@ -2417,7 +2453,9 @@
         if (!root) return;
         root.querySelectorAll('[data-theme-preset]').forEach(button => {
           const preset = THEME_PRESETS[button.dataset.themePreset];
-          button.classList.toggle('active', !!preset && themePresetActive(preset));
+          const active = Boolean(preset && themePresetActive(preset));
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', String(active));
         });
       }
 
@@ -2452,7 +2490,7 @@
         });
       }
 
-      const BRAND_DEFAULT = { title: 'BINDER', sub: 'MAJESTIC RP' };
+      const BRAND_DEFAULT = { title: 'Rukia Binder', sub: 'Majestic RP' };
       let brand = Object.assign({}, BRAND_DEFAULT);
       try { brand = Object.assign({}, BRAND_DEFAULT, JSON.parse(localStorage.getItem('rukia.brand.v1') || '{}')); } catch (_) {}
 
@@ -2750,17 +2788,15 @@
       let itemSort = 'name', filtersOpen = false;
 
       function renderBreadcrumb() {
-        const crumbs = [];
-        if (currentView !== 'home') crumbs.push(titles[currentView][0]);
-        if (currentView === 'items' && itemCategory !== 'Все') crumbs.push(itemCategory);
+        const [title, description] = titles[currentView];
+        let context = description;
+        if (currentView === 'items' && itemCategory !== 'Все') context = itemCategory;
         if (currentView === 'rules' && ruleDoc !== 'Все') {
           const group = RULE_GROUPS.find(g => g.key === ruleDoc);
-          crumbs.push(ruleDoc === '__favorites' ? 'Избранные темы' : (group ? group.title : ruleDoc));
+          context = ruleDoc === '__favorites' ? 'Избранные темы' : (group?.title || ruleDoc);
         }
-        byId('pageHeading').textContent = 'Главная';
-        const sub = byId('pageSubtitle');
-        sub.textContent = crumbs.join(' / ');
-        sub.hidden = !crumbs.length;
+        byId('pageHeading').textContent = currentView === 'custom' ? byId('customSectionTitle').textContent : title;
+        byId('pageSubtitle').textContent = context;
       }
 
       // Верхняя панель повторяет маркетплейс: сортировка и фильтр появляются там, где работают.
@@ -2776,7 +2812,7 @@
       function renderTopActions() {
         const box = byId('topProxy');
         const actions = VIEW_ACTIONS[currentView] || [];
-        box.innerHTML = actions.map(([label, id]) => `<button class="top-pill" data-proxy="${id}">${esc(typeof label === 'function' ? label() : label)}</button>`).join('');
+        box.innerHTML = actions.map(([label, id]) => `<button class="top-pill${id === 'newTrigger' ? ' is-primary' : ''}" data-proxy="${id}">${esc(typeof label === 'function' ? label() : label)}</button>`).join('');
         box.querySelectorAll('[data-proxy]').forEach(btn => btn.onclick = () => {
           const target = byId(btn.dataset.proxy);
           if (target) target.click();
@@ -2833,14 +2869,18 @@
         hideTunePanel();
         if (name !== 'custom' && customArrange) { customArrange = false; renderCustomBoard(); }
         document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${name}`));
-        document.querySelectorAll('.nav-button').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+        document.querySelectorAll('[data-view]').forEach(button => {
+          const active = button.dataset.view === name;
+          button.classList.toggle('active', active);
+          if (active) button.setAttribute('aria-current', 'page');
+          else button.removeAttribute('aria-current');
+        });
         document.querySelectorAll('.side-group').forEach(g => g.classList.toggle('open', g.dataset.group === name));
         renderBreadcrumb();
         renderTopBar();
         byId('content').scrollTop = 0;
         if (name === 'stats') requestAnimationFrame(renderChart);
         if (name === 'zones') loadZones(false);
-        if (VIEW_SEARCH[name]) requestAnimationFrame(() => byId('globalSearch').focus());
       }
 
       function openSettingsPane(name) {
@@ -3187,9 +3227,9 @@
 
       // Карточка-объявление: картинка, название, цена, описание и строка мелких фактов.
       function itemCard(item) {
-        const letter = esc((item.name || '?').trim().charAt(0).toUpperCase());
+        const letter = esc((item.name || '?').trim().slice(0, 3).toUpperCase());
         const image = item.image
-          ? `<img src="${esc(item.image)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('broken')">`
+          ? `<img src="${esc(item.image)}" alt="" loading="lazy" onload="this.parentNode.classList.add('loaded')" onerror="this.parentNode.classList.add('broken')">`
           : '';
         const price = item.market && item.market.avg
           ? `<i>$</i><b>${num(item.market.avg)}$</b><span>средняя цена</span>`
@@ -3206,7 +3246,7 @@
           <div class="item-body">
             <div class="item-head">
               <div class="item-name" title="${esc(item.name)}">${esc(item.name)}</div>
-              <svg class="item-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 16 16 8M9.5 8H16v6.5"/></svg>
+              <button class="item-open-button" type="button" aria-label="Подробнее о предмете ${esc(item.name)}"><svg class="item-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 16 16 8M9.5 8H16v6.5"/></svg></button>
             </div>
             <div class="item-price">${price}</div>
             <div class="item-desc">${esc(desc)}</div>
@@ -3255,9 +3295,7 @@
         if (flags.length) rows.push(['Свойства', flags.join(', ')]);
         byId('guideModalRows').innerHTML = rows.map(([label, value]) =>
           `<div><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join('');
-        const modal = byId('guideModal');
-        modal.classList.add('open');
-        modal.setAttribute('aria-hidden', 'false');
+        showDialog(byId('guideModal'));
       }
 
       function renderItems(reset) {
@@ -3633,10 +3671,9 @@
       function renderUpdateModal(up) {
         const modal = byId('updateModal');
         const inProgress = up.state === 'downloading' || up.state === 'restarting';
-        if (up.state === 'available' && up.latest && updateNotified !== up.latest) {
+        if (up.state === 'available' && up.latest && updateNotified !== up.latest && !document.querySelector('.modal-backdrop.open')) {
           updateNotified = up.latest;
-          modal.classList.add('open');
-          modal.setAttribute('aria-hidden', 'false');
+          showDialog(modal, byId('updateModalLater'));
         }
         if (!modal.classList.contains('open')) return;
         if (up.latest) byId('updateModalTitle').textContent = `Доступна версия ${up.latest}`;
@@ -3652,8 +3689,7 @@
       function closeUpdateModal() {
         const up = state.update || {};
         if (up.state === 'downloading' || up.state === 'restarting') return;
-        byId('updateModal').classList.remove('open');
-        byId('updateModal').setAttribute('aria-hidden', 'true');
+        dismissDialog(byId('updateModal'));
       }
 
       /* ------------------------------------------------ калибровка отклика --- */
@@ -3779,7 +3815,7 @@
         }
         const max = Math.max(goal || 1, ...days.map(d => d.value), 1);
         root.innerHTML = days.map(d => `<div class="hud-day${d.today ? ' today' : ''}" title="${esc(d.key)}: ${num(d.value)}">
-          <span>${d.value ? num(d.value) : ''}</span><i style="height:${Math.max(d.value ? 4 : 2, Math.round(d.value / max * 100))}%"></i><em>${esc(d.label)}</em></div>`).join('');
+          <span>${d.value ? num(d.value) : ''}</span><div class="hud-day-track"><i style="height:${Math.round(d.value / max * 100)}%"></i></div><em>${esc(d.label)}</em></div>`).join('');
       }
 
       function renderHomeBlocks(today, total) {
@@ -3816,7 +3852,10 @@
         byId('homeTriggerCount').textContent = num(state.triggerCount);
         byId('settingsTriggerCount').textContent = num(state.triggerCount);
         byId('engineToggle').classList.toggle('on', enabled);
-        byId('engineLabel').textContent = enabled ? 'Активен' : 'На паузе';
+        byId('engineToggle').setAttribute('aria-checked', String(enabled));
+        byId('engineLabel').textContent = enabled ? 'Включена' : 'На паузе';
+        byId('sidebarEngine').classList.toggle('enabled', enabled);
+        byId('sidebarEngineLabel').textContent = enabled ? 'Триггеры включены' : 'Триггеры на паузе';
 
         byId('todayReports').textContent = num(today.reports);
         byId('totalReports').textContent = num(total.reports);
@@ -3824,7 +3863,7 @@
         renderHomeBlocks(today, total);
 
         const goal = goalForDate(), reports = Number(today.reports || 0), percent = Math.min(100, Math.round(reports / goal * 100));
-        byId('goalValue').textContent = `${num(reports)} / ${num(goal)}`; byId('goalPercent').textContent = `${percent}%`;
+        byId('goalValue').textContent = `из ${num(goal)}`; byId('goalPercent').textContent = `${percent}%`;
         byId('goalRemaining').textContent = reports >= goal ? 'Цель выполнена' : `Осталось ${num(goal - reports)}`;
         byId('goalProgress').style.width = `${percent}%`;
 
@@ -3858,7 +3897,7 @@
         const query = lower(byId('triggerSearch').value.trim());
         const filtered = state.triggers.filter(t => (category === 'Все' || t.category === category) && (!query || lower(`${t.trigger} ${t.text} ${t.category}`).includes(query)));
         const visible = filtered.slice(0, 180);
-        byId('triggerRows').innerHTML = visible.length ? visible.map((t, index) => `<div class="trigger-row"><div class="trigger-code">${esc(t.trigger)}</div><div class="trigger-category">${esc(t.category)}</div><div class="trigger-output" title="${esc(t.text)}">${esc(prettyText(t.text))}</div><div class="trigger-uses">${num(t.uses)}</div><div class="trigger-actions"><button class="row-action copy-button" data-index="${index}" aria-label="Копировать" title="Копировать результат">${iconCopy}</button><button class="row-action edit-trigger" data-index="${index}" aria-label="Изменить" title="Изменить триггер">${iconEdit}</button><button class="row-action delete delete-trigger" data-index="${index}" aria-label="Удалить" title="Удалить триггер">${iconTrash}</button></div></div>`).join('') : '<div class="empty-state">Ничего не найдено.<br>Попробуйте изменить запрос или категорию.</div>';
+        byId('triggerRows').innerHTML = visible.length ? visible.map((t, index) => `<div class="trigger-row"><div class="trigger-identity"><code class="trigger-code" title="${esc(t.trigger)}">${esc(t.trigger)}</code><span class="trigger-category" title="${esc(t.category)}">${esc(t.category)}</span></div><div class="trigger-output" title="${esc(t.text)}">${esc(prettyText(t.text))}</div><div class="trigger-uses">${num(t.uses)}</div><div class="trigger-actions"><button class="row-action copy-button" data-index="${index}" aria-label="Копировать" title="Копировать результат">${iconCopy}</button><button class="row-action edit-trigger" data-index="${index}" aria-label="Изменить" title="Изменить триггер">${iconEdit}</button><button class="row-action delete delete-trigger" data-index="${index}" aria-label="Удалить" title="Удалить триггер">${iconTrash}</button></div></div>`).join('') : '<div class="empty-state">Ничего не найдено.<br>Попробуйте изменить запрос или категорию.</div>';
         byId('triggerNote').textContent = filtered.length > visible.length ? `Показаны первые ${visible.length} из ${num(filtered.length)} совпадений — уточните поиск.` : `Найдено: ${num(filtered.length)}`;
         byId('triggerRows').querySelectorAll('.copy-button').forEach(btn => btn.onclick = () => copyText(visible[Number(btn.dataset.index)].text, 'Текст скопирован'));
         byId('triggerRows').querySelectorAll('.edit-trigger').forEach(btn => btn.onclick = () => openTriggerModal(visible[Number(btn.dataset.index)]));
@@ -3873,14 +3912,11 @@
         byId('triggerCategoryInput').value = editing ? item.category : (category === 'Все' ? 'Прочее' : category);
         byId('triggerTextInput').value = editing ? item.text : '';
         byId('deleteTriggerFromModal').hidden = !editing;
-        byId('triggerModal').classList.add('open');
-        byId('triggerModal').setAttribute('aria-hidden', 'false');
-        requestAnimationFrame(() => byId('triggerKeyInput').focus());
+        showDialog(byId('triggerModal'), byId('triggerKeyInput'));
       }
 
       function closeTriggerModal() {
-        byId('triggerModal').classList.remove('open');
-        byId('triggerModal').setAttribute('aria-hidden', 'true');
+        dismissDialog(byId('triggerModal'));
       }
 
       function saveTriggerFromModal() {
@@ -3915,10 +3951,9 @@
         if (points.length < 2) return points.length ? `M ${points[0][0]} ${points[0][1]}` : '';
         let d = `M ${points[0][0].toFixed(2)} ${points[0][1].toFixed(2)}`;
         for (let i=0; i<points.length-1; i++) {
-          const p0 = points[i-1] || points[i], p1 = points[i], p2 = points[i+1], p3 = points[i+2] || p2;
-          const c1x = p1[0] + (p2[0]-p0[0])/6, c1y = p1[1] + (p2[1]-p0[1])/6;
-          const c2x = p2[0] - (p3[0]-p1[0])/6, c2y = p2[1] - (p3[1]-p1[1])/6;
-          d += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
+          const [x1, y1] = points[i], [x2, y2] = points[i + 1];
+          const middle = ((x1 + x2) / 2).toFixed(2);
+          d += ` C ${middle} ${y1.toFixed(2)}, ${middle} ${y2.toFixed(2)}, ${x2.toFixed(2)} ${y2.toFixed(2)}`;
         }
         return d;
       }
@@ -4526,15 +4561,11 @@
         }
         byId('guideModalRows').innerHTML = rows.map(([label, value]) =>
           `<div><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join('');
-        const modal = byId('guideModal');
-        modal.classList.add('open');
-        modal.setAttribute('aria-hidden', 'false');
+        showDialog(byId('guideModal'));
       }
 
       function closeGuideModal() {
-        const modal = byId('guideModal');
-        modal.classList.remove('open');
-        modal.setAttribute('aria-hidden', 'true');
+        dismissDialog(byId('guideModal'));
       }
 
       /* --------------------------------------------------------- события --- */
@@ -4554,17 +4585,34 @@
         toast('Открываю источник в фоне — это займёт до минуты');
       }));
       function setNavigation(open) {
-        byId('sidebar').parentElement.classList.toggle('nav-open', open);
+        const sidebar = byId('sidebar');
+        const shell = sidebar.parentElement;
+        const wasOpen = shell.classList.contains('nav-open');
+        shell.classList.toggle('nav-open', open);
         byId('navToggle').setAttribute('aria-expanded', String(open));
+        shell.querySelector('.workspace').inert = open;
+        if (open) {
+          sidebar.querySelector('.sidebar-inner').scrollTop = 0;
+          (sidebar.querySelector('[aria-current="page"]') || byId('navClose')).focus({ preventScroll:true });
+        }
+        else if (wasOpen && sidebar.contains(document.activeElement)) byId('navToggle').focus();
       }
       byId('navToggle').onclick = () => setNavigation(byId('navToggle').getAttribute('aria-expanded') !== 'true');
-      document.addEventListener('pointerdown', event => {
-        if (!event.target.closest('#sidebar, #navToggle')) setNavigation(false);
-      });
+      byId('navClose').onclick = () => setNavigation(false);
+      byId('navScrim').onclick = () => setNavigation(false);
+      matchMedia('(max-width: 865px)').addEventListener('change', () => setNavigation(false));
       document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && byId('navToggle').getAttribute('aria-expanded') === 'true') {
           setNavigation(false);
           byId('navToggle').focus();
+        }
+      });
+      document.addEventListener('keydown', event => {
+        const search = byId('globalSearch');
+        if (event.ctrlKey && event.key.toLowerCase() === 'f' && !search.disabled && !search.closest('[inert]') && !document.querySelector('.modal-backdrop.open')) {
+          event.preventDefault();
+          search.focus();
+          search.select();
         }
       });
       byId('titleDrag').addEventListener('pointerdown', e => { if (e.button === 0) send({ cmd:'window', action:'drag' }); });

@@ -4,96 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Rukia Binder — быстрое меню</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg:#101010; --panel:#151515; --panel-2:#1b1b1b; --line:#2b2b2b;
-      --text:#f3f3f3; --muted:#858585; --soft:#bcbcbc; --accent:#7d5d62; --accent-soft:#3b2d30;
-    }
-    * { box-sizing:border-box; }
-    html, body { width:100%; height:100%; margin:0; overflow:hidden; background:transparent; }
-    body { padding:1px; color:var(--text); font:12px/1.35 Inter, "Segoe UI", Arial, sans-serif; user-select:none; }
-    button, input { font:inherit; }
-    .palette {
-      display:grid; grid-template-rows:auto auto auto minmax(0,1fr) auto; width:100%; height:100%;
-      overflow:hidden; border:1px solid #343434; border-radius:9px; background:var(--bg);
-      box-shadow:0 18px 60px rgba(0,0,0,.52);
-    }
-    .titlebar { display:flex; align-items:center; gap:10px; min-height:34px; padding:0 10px; border-bottom:1px solid var(--line); cursor:move; }
-    .brand { color:#9d9d9d; font-size:9px; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
-    .titlebar-spacer { flex:1; }
-    .hotkey { padding:3px 7px; border:1px solid var(--line); border-radius:5px; color:var(--muted); font:700 9px ui-monospace,Consolas,monospace; }
-    .icon-button { width:25px; height:25px; display:grid; place-items:center; padding:0; border:0; border-radius:5px; background:transparent; color:#777; cursor:pointer; }
-    .icon-button:hover { background:#242424; color:#fff; }
-    .icon-button svg { width:14px; height:14px; }
-    .search-wrap { position:relative; border-bottom:1px solid var(--line); }
-    .search-icon { position:absolute; left:14px; top:50%; width:14px; height:14px; color:#a16c76; transform:translateY(-50%); pointer-events:none; }
-    #search { width:100%; height:43px; padding:0 42px 0 38px; border:0; outline:0; background:#121212; color:var(--text); font-size:12px; }
-    #search::placeholder { color:#666; }
-    .clear { position:absolute; right:10px; top:9px; display:none; }
-    .clear.show { display:grid; }
-    .rule-filters { display:flex; flex-wrap:wrap; gap:4px; padding:6px 10px; border-bottom:1px solid var(--line); background:#111; }
-    .rule-filter { min-height:24px; padding:2px 7px; border:1px solid #292929; border-radius:5px; background:#151515; color:#aaa; cursor:pointer; font-size:10px; font-weight:650; white-space:nowrap; }
-    .rule-filter:hover { border-color:#4b3a3d; color:#d5d5d5; }
-    .rule-filter.active { border-color:#6a4f54; background:var(--accent-soft); color:#fff; }
-    .rule-filter.favorite { color:#b89b67; }
-    .rule-filter.favorite.active { color:#f1d69e; }
-    .body { min-height:0; overflow-x:hidden; overflow-y:scroll; overscroll-behavior:contain; touch-action:pan-y; padding:10px; scrollbar-width:thin; scrollbar-color:#3b3b3b transparent; }
-    .section + .section { margin-top:13px; }
-    .section-title { margin:0 0 7px; color:#737373; font-size:8px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
-    .quick-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
-    .quick {
-      min-width:0; height:36px; padding:0 10px; overflow:hidden; border:1px solid var(--line); border-radius:7px;
-      background:#121212; color:#d8d8d8; cursor:pointer; font-size:10px; font-weight:700; text-align:left; text-overflow:ellipsis; white-space:nowrap;
-    }
-    .quick:hover, .quick.selected { border-color:#5b4549; background:var(--accent-soft); color:#fff; }
-    .action-list, .result-list { display:grid; gap:2px; }
-    .entry {
-      display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; width:100%; min-height:38px;
-      padding:6px 9px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--text); cursor:pointer; text-align:left;
-    }
-    .entry:hover, .entry.selected { border-color:var(--line); background:var(--panel-2); }
-    .result-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:4px; min-width:0; }
-    .result-row > .copy-rule { margin:7px 0 0; }
-    .entry-copy { min-width:0; }
-    .entry b { display:block; overflow:hidden; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
-    .entry small { display:block; margin-top:2px; overflow:hidden; color:var(--muted); font-size:8.5px; text-overflow:ellipsis; white-space:nowrap; }
-    .rule-entry { align-items:start; padding-block:8px; }
-    .rule-entry .entry-copy b { overflow:visible; line-height:1.45; text-overflow:clip; white-space:normal; }
-    .rule-entry .entry-copy small { overflow:visible; margin-top:4px; line-height:1.4; text-overflow:clip; white-space:normal; }
-    .rule-entry .entry-side { align-self:start; padding-top:1px; }
-    .entry code { max-width:min(36vw, 154px); overflow:hidden; text-overflow:ellipsis; color:#c28d97; font:700 10px ui-monospace,Consolas,monospace; white-space:nowrap; }
-    .entry-side { display:flex; align-items:center; gap:7px; }
-    .entry-tag { padding:2px 5px; border:1px solid var(--line); border-radius:4px; color:#777; font-size:8px; white-space:nowrap; }
-    .copy-rule { width:24px; height:24px; display:grid; place-items:center; flex:0 0 auto; margin-left:2px; border:1px solid var(--line); border-radius:5px; background:#171717; color:#8d8d8d; cursor:pointer; }
-    .copy-rule:hover { border-color:#5b4549; background:var(--accent-soft); color:#fff; }
-    .copy-rule.copied { border-color:#42604d; background:#1c3023; color:#8dc39d; }
-    .copy-rule svg { width:13px; height:13px; }
-    .empty { padding:28px 12px; color:#777; font-size:10px; line-height:1.6; text-align:center; }
-    .footer { display:flex; align-items:center; gap:14px; min-height:25px; padding:0 10px; border-top:1px solid var(--line); color:#656565; font-size:8px; }
-    .footer span { white-space:nowrap; }
-    .engine-state { margin-left:auto; color:#898989; }
-    .engine-state::before { content:""; display:inline-block; width:5px; height:5px; margin-right:5px; border-radius:50%; background:#777; vertical-align:1px; }
-    .engine-state.on::before { background:#70a886; box-shadow:0 0 8px rgba(112,168,134,.5); }
-    :where(button, input):focus-visible { outline:2px solid #c28d97; outline-offset:-2px; }
-    .copy-status:empty { display:none; }
-    .copy-status:not(:empty) ~ .shortcut { display:none; }
-    @media (max-width:540px) {
-      .quick-grid { gap:5px; }
-      .quick { padding-inline:7px; font-size:9px; }
-      .body { padding:8px; }
-    }
-    @media (max-width:390px) {
-      .quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-      .rule-filters { flex-wrap:nowrap; overflow-x:auto; }
-      .footer { gap:6px; flex-wrap:wrap; padding-block:4px; }
-      .entry { gap:5px; }
-    }
-  </style>
+  <link rel="stylesheet" href="theme.css?v=3.27">
+  <link rel="stylesheet" href="overlay.css?v=3.27">
 </head>
 <body>
   <main class="palette">
     <header class="titlebar" id="dragHandle">
+      <img class="brand-mark" src="assets/rukia.png" alt="" width="28" height="28">
       <span class="brand">Быстрое меню</span>
       <span class="titlebar-spacer"></span>
       <kbd class="hotkey" id="hotkey">F7</kbd>
@@ -106,10 +23,13 @@
     </header>
     <div class="search-wrap">
       <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-      <input id="search" autocomplete="off" spellcheck="false" placeholder="Поиск по триггерам, правилам и действиям…">
+      <input id="search" aria-label="Поиск по триггерам, правилам и действиям" autocomplete="off" spellcheck="false" placeholder="Поиск по триггерам, правилам и действиям…">
       <button class="icon-button clear" id="clear" aria-label="Очистить поиск">×</button>
     </div>
-    <div class="rule-filters" id="ruleFilters" aria-label="Фильтр разделов правил"></div>
+    <div class="rule-filters">
+      <label for="ruleFilters">Область поиска</label>
+      <select id="ruleFilters"></select>
+    </div>
     <section class="body" id="body">
       <div id="start">
         <section class="section">
@@ -123,9 +43,21 @@
       </div>
       <div class="result-list" id="results" hidden></div>
     </section>
-    <footer class="footer"><span class="copy-status" id="copyStatus" role="status"></span><span class="shortcut">↑↓ навигация</span><span class="shortcut">Enter — выбрать</span><span class="shortcut">Esc — закрыть</span><span class="engine-state on" id="engineState">Триггеры включены</span></footer>
+    <footer class="footer"><span class="copy-status" id="copyStatus" role="status"></span><span class="shortcut"><kbd>↑↓</kbd> Навигация</span><span class="shortcut"><kbd>Enter</kbd> Выбрать</span><span class="shortcut"><kbd>Esc</kbd> Закрыть</span><span class="engine-state on" id="engineState">Триггеры включены</span></footer>
   </main>
   <script>
+    const themeKey = 'rukia.themeColors.v4';
+    function syncTheme() {
+      let theme;
+      try { theme = JSON.parse(localStorage.getItem(themeKey) || '{}'); } catch (_) { theme = {}; }
+      for (const key of ['bg', 'sidebar', 'paper', 'surface-2', 'line', 'ink', 'muted', 'accent', 'green']) {
+        const color = theme?.[key];
+        if (/^#[0-9a-f]{6}$/i.test(color || '')) document.documentElement.style.setProperty(`--${key}`, color);
+        else document.documentElement.style.removeProperty(`--${key}`);
+      }
+    }
+    syncTheme();
+    window.addEventListener('storage', event => { if (!event.key || event.key === themeKey) syncTheme(); });
     const send = payload => { if (window.BinderHost) window.BinderHost.send(payload); };
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
     const lower = value => String(value ?? '').toLocaleLowerCase('ru-RU');
@@ -268,18 +200,21 @@
       const root = document.getElementById('ruleFilters');
       const search = document.getElementById('search');
       const active = RULE_FILTERS.find(item => item.key === activeRuleFilter) || RULE_FILTERS[0];
-      root.innerHTML = RULE_FILTERS.map(item => `<button class="rule-filter ${item.key === activeRuleFilter ? 'active' : ''} ${item.favorite ? 'favorite' : ''}" data-rule-filter="${esc(item.key)}" title="${esc(item.title)}">${esc(item.label)}</button>`).join('');
-      root.querySelectorAll('[data-rule-filter]').forEach(button => button.onclick = () => {
-        activeRuleFilter = button.dataset.ruleFilter;
+      if (!root.options.length) {
+        root.innerHTML = RULE_FILTERS.map(item => `<option value="${esc(item.key)}">${esc(item.key === 'all' ? 'Все разделы' : item.label)}</option>`).join('');
+      }
+      root.value = activeRuleFilter;
+      root.onchange = () => {
+        activeRuleFilter = root.value;
         try { localStorage.setItem('rukia.overlayRuleFilter.v1', activeRuleFilter); } catch (_) {}
         selected = 0;
         renderRuleFilters();
         renderSearch();
         search.focus();
-      });
+      };
       search.placeholder = activeRuleFilter === 'all'
         ? 'Поиск по триггерам, правилам и действиям…'
-        : `Поиск только: ${active.title}`;
+        : `Поиск: ${active.label}`;
     }
 
     function bindEntries(root, entries, selector) {
