@@ -118,15 +118,16 @@ async function main() {
 
         const themePreview = await context.newPage();
         await themePreview.goto(`${origin}/ui/overlay.html`);
+        await page.bringToFront();
         await page.evaluate(() => window.deliver({ type: 'navigate', view: 'settings' }));
         await page.locator('[data-settings-tab="appearance"]').click();
         await page.locator('[data-theme-preset="black"]').click();
         assert.equal(await page.locator('[data-theme-preset="black"]').getAttribute('aria-pressed'), 'true');
-        assert.equal(await page.locator('.content').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(0, 0, 0)');
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('.content')).backgroundColor === 'rgb(0, 0, 0)');
         await themePreview.waitForFunction(() => getComputedStyle(document.querySelector('.palette')).backgroundColor === 'rgb(0, 0, 0)');
         await themePreview.close();
         await page.reload();
-        assert.equal(await page.locator('.content').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(0, 0, 0)');
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('.content')).backgroundColor === 'rgb(0, 0, 0)');
 
         await page.goto(`${origin}/ui/overlay.html`);
         for (const [width, height] of [[760, 500], [620, 410], [500, 340], [350, 280]]) {
