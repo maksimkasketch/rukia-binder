@@ -1,0 +1,107 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require(process.env.RUKIA_PLAYWRIGHT_MODULE || 'playwright');
+
+const root = path.resolve(__dirname, '..');
+const pages = ['home', 'stats', 'triggers', 'zones', 'items', 'weapons', 'rules', 'info', 'custom', 'settings'];
+const panes = ['profile', 'appearance', 'week', 'sources', 'cards', 'system'];
+const types = { '.html': 'text/html', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png' };
+const weaponFixture = { total: 1, weapons: [{ name: 'Тестовый предмет', code: 'weapon_test', kind: 'pistol', damageBody: 22 }] };
+
+async function serve(request, response) {
+    try {
+        const file = path.resolve(root, `.${new URL(request.url, 'http://127.0.0.1').pathname}`);
+        if (!file.startsWith(root + path.sep)) {
+            response.writeHead(404).end();
+            return;
+        }
+        const data = file === path.join(root, 'data', 'weapons.json')
+            ? JSON.stringify(weaponFixture)
+            : await fs.readFile(file);
+        response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }).end(data);
+    } catch {
+        response.writeHead(404).end();
+    }
+}
+
+async function checkView(page, name) {
+    assert.equal(await page.locator('.view.active').getAttribute('id'), `view-${name}`);
+    const clipped = await page.locator('#content').evaluate(element => element.scrollWidth > element.clientWidth + 1);
+    assert.equal(clipped, false, `Horizontal overflow in ${name} at ${page.viewportSize().width}px`);
+}
+
+async function main() {
+    const server = http.createServer(serve);
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    let browser;
+    try {
+        browser = await chromium.launch({ channel: 'msedge' });
+        const page = await browser.newPage({ viewport: { width: 1220, height: 790 }, reducedMotion: 'reduce' });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.route(url => url.origin !== origin, route => route.fulfill({ status: 204, body: '' }));
+        await page.addInitScript(() => {
+            window.BinderHost = {
+                send() {},
+                copy(text) { window.lastCopied = text; return Promise.resolve(); },
+                on(callback) { window.deliver = callback; },
+            };
+        });
+        await page.goto(`${origin}/ui/index.html`);
+        await page.waitForFunction(() => typeof window.deliver === 'function');
+        await page.evaluate(() => window.deliver({
+            type: 'state', enabled: 1, gender: 'male',
+            triggers: [{ trigger: 'test', text: 'Тестовая строка', category: 'Прочее', uses: 0 }],
+        }));
+        for (const [width, height] of [[1440, 900], [1220, 790], [930, 620], [720, 520], [560, 400]]) {
+            await page.setViewportSize({ width, height });
+            for (const name of pages) {
+                if (name === 'custom') {
+                    await page.evaluate(() => window.deliver({ type: 'navigate', view: 'custom' }));
+                } else {
+                    if (await page.locator('#navToggle').isVisible()) await page.locator('#navToggle').click();
+                    await page.locator(`[data-view="${name}"]`).click();
+                }
+                await checkView(page, name);
+                if (name === 'settings') {
+                    for (const pane of panes) {
+                        await page.locator(`[data-settings-tab="${pane}"]`).click();
+                        assert.equal(await page.locator('.settings-pane.active').getAttribute('data-settings-pane'), pane);
+                        await checkView(page, name);
+                    }
+                }
+            }
+        }
+        await page.evaluate(() => window.deliver({ type: 'navigate', view: 'triggers' }));
+        await page.locator('#globalSearch').fill('test');
+        await page.locator('#triggerRows .copy-button').first().click();
+        assert.equal(await page.evaluate(() => window.lastCopied), 'Тестовая строка');
+        await page.locator('#navToggle').click();
+        await page.locator('#sideNewTrigger').click();
+        assert.equal(await page.locator('.modal:visible').count(), 1);
+        assert.deepEqual(errors, []);
+
+        await page.goto(`${origin}/ui/overlay.html`);
+        for (const [width, height] of [[760, 500], [620, 410], [500, 340], [350, 280]]) {
+            await page.setViewportSize({ width, height });
+            await page.locator('#search').fill('Правила');
+            await page.waitForSelector('[data-copy-rule]');
+            await page.locator('[data-copy-rule]').first().click();
+            assert.equal(await page.locator('#copyStatus').textContent(), 'Правило скопировано');
+            assert.equal(await page.locator('.palette').evaluate(element => element.scrollWidth > element.clientWidth + 1), false);
+        }
+        assert.deepEqual(errors, []);
+        console.log('UI smoke passed for 10 views, 6 settings panes and 4 overlay sizes.');
+    } finally {
+        await browser?.close();
+        server.close();
+    }
+}
+
+main().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});

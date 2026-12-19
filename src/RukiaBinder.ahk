@@ -1,7 +1,11 @@
-; <COMPILER: v1.1.37.02a2>
+﻿;@Ahk2Exe-SetMainIcon RukiaBinder.ico
+;@Ahk2Exe-SetProductName Rukia Binder
+;@Ahk2Exe-SetDescription Rukia Binder
+;@Ahk2Exe-SetVersion 3.27.0.0
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 #Warn All, Off
+#Include lib\JSON.ahk
 class WebView2 {
 static create(hwnd := -3, callback?, createdEnvironment := 0, dataDir := '', edgeRuntime := '', options := 0, dllPathOrFuncPtr := 'WebView2Loader.dll') {
 p := createdEnvironment ? createdEnvironment.CreateCoreWebView2ControllerAsync(hwnd) :
@@ -2128,7 +2132,6 @@ global G_Daily := Map()
 global G_Usage := Map()
 global G_History := []
 global G_StartedAt := A_TickCount
-global G_SaveQueued := false
 global G_LastPush := 0
 global G_TuneHotkey := "F9"
 global G_TuneHotkeyRegistered := ""
@@ -2145,8 +2148,8 @@ global G_TuneRunning := false
 global G_TuneTarget := 0
 global G_TuneLoopActive := false
 global G_TunePanelShown := false
-global G_BuildTag := "3.26"
-global G_AppVersion := "3.26"
+global G_AppVersion := "3.27"
+global G_BuildTag := G_AppVersion
 global G_UpdateRepo := "maksimkasketch/rukia-binder"
 global G_UpdateAuto := true
 global G_UpdateState := "idle"
@@ -2155,6 +2158,8 @@ global G_UpdateLatest := ""
 global G_UpdateNotes := ""
 global G_UpdateUrl := ""
 global G_UpdateSha := ""
+global G_UpdateSize := 0
+global G_Paste := 0
 global G_ScrapeGui := 0
 global G_ScrapeCtrl := 0
 global G_ScrapeCore := 0
@@ -2163,8 +2168,8 @@ global G_ScrapeMode := ""
 global G_ScrapeBuffer := ""
 global G_ScrapeSeen := 0
 global G_ScrapeClosed := false
-StartBinder()
-return
+if A_IsCompiled || A_LineFile = A_ScriptFullPath
+    StartBinder()
 StartBinder() {
 global
 InitPaths()
@@ -2173,18 +2178,21 @@ LoadStats()
 LoadUsage()
 LoadTriggers()
 G_Env := WebView2.CreateEnvironmentAsync(0, G_Root "\webview", "", EnsureLoader()).await()
-G_Gui := Gui("-Caption +Resize +MinSize930x620", G_AppName)
+G_Gui := Gui("-Caption +Resize +MinSize560x400", G_AppName)
 G_Gui.BackColor := "120D0B"
 G_Gui.OnEvent("Size", ResizeMain)
 G_Gui.OnEvent("Close", (*) => HideBinder())
 OnMessage(0x83, HideTopResizeBorder)
-G_Gui.Show("w1220 h790 Center")
+MonitorGetWorkArea(MonitorGetPrimary(), &left, &top, &right, &bottom)
+scale := A_ScreenDPI / 96
+width := Min(1220, Floor((right - left) / scale) - 24)
+height := Min(790, Floor((bottom - top) / scale) - 24)
+G_Gui.Show("w" width " h" height " Center")
 ApplyWindowFrameFix(G_Gui.Hwnd)
 G_Ctrl := WebView2.Create(G_Gui.Hwnd, , G_Env)
 G_Core := G_Ctrl.CoreWebView2
 LockWebView(G_Core, G_Ctrl)
-G_Core.SetVirtualHostNameToFolderMapping("binder.local", G_Root, 1)
-G_Core.AddScriptToExecuteOnDocumentCreatedAsync(BridgeScript())
+PrepareBinderView(G_Core, "index")
 G_Core.add_WebMessageReceived(OnWebMessage)
 G_Core.Navigate("https://binder.local/ui/index.html?v=" G_BuildTag)
 G_Ctrl.Fill()
@@ -2208,6 +2216,7 @@ StartupWeaponsFetch()
 OnExit(OnBinderExit)
 }
 OnBinderExit(*) {
+RestoreClipboard(true)
 OnMessage(0x83, HideTopResizeBorder, 0)
 StopTune(false)
 SetTimer(ScrapeTimeout, 0)
@@ -2220,7 +2229,8 @@ global G_Root, G_UiDir, G_TriggerFile, G_MaleTriggerFile, G_FemaleTriggerFile
 global G_CustomTriggerFile, G_DeletedTriggerFile
 global G_StatsFile, G_UsageFile, G_SettingsFile, G_PunishmentFile
 if A_IsCompiled {
-G_Root := A_AppData "\Binder"
+profile := EnvGet("RUKIA_BINDER_PROFILE")
+G_Root := profile != "" ? profile : A_AppData "\Binder"
 G_UiDir := G_Root "\ui"
 DirCreate(G_UiDir)
 DirCreate(G_UiDir "\assets")
@@ -2282,31 +2292,67 @@ G_DeletedTriggerFile := G_Root "\data\deleted_triggers.txt"
 }
 EnsureLoader() {
 if !A_IsCompiled
-return "WebView2Loader.dll"
-loader := A_Temp "\binder_webview2loader.dll"
-try {
+return A_ScriptDir "\lib\WebView2\64bit\WebView2Loader.dll"
+global G_Root
+loader := G_Root "\WebView2Loader-" G_BuildTag ".dll"
+if !FileExist(loader)
 FileInstall("lib\WebView2\64bit\WebView2Loader.dll", loader, 1)
-}
 return loader
+}
+BinderPage(uri, page) {
+    return RegExMatch(uri, "^https://binder\.local/ui/" page "\.html(?:[?#]|$)")
+}
+PrepareBinderView(core, page) {
+    global G_Root
+    ; Allow same-origin UI/data requests and deny cross-origin reads of the local profile.
+    core.SetVirtualHostNameToFolderMapping("binder.local", G_Root, 0)
+    core.add_NavigationStarting((_, args) => args.Cancel := !BinderPage(args.Uri, page))
+    core.add_NewWindowRequested((_, args) => args.Handled := true)
+    core.AddScriptToExecuteOnDocumentCreatedAsync(BridgeScript()).await()
 }
 BridgeScript() {
 return "
     (
+    (() => {
+    if (location.origin !== 'https://binder.local') return;
     window.BinderHost = {
       send: function(message) {
         try { chrome.webview.postMessage(typeof message === 'string' ? message : JSON.stringify(message)); } catch (_) {}
+      },
+      copy: function(text) {
+        return new Promise((resolve, reject) => {
+          const id = String(++clipboardRequest);
+          const timer = setTimeout(() => {
+            clipboardCallbacks.delete(id);
+            reject(new Error('Clipboard response timed out'));
+          }, 3000);
+          clipboardCallbacks.set(id, ok => {
+            clearTimeout(timer);
+            if (ok) resolve(); else reject(new Error('Clipboard is unavailable'));
+          });
+          this.send({cmd:'copyText', id, text:String(text)});
+        });
       },
       on: function(handler) {
         window.addEventListener('binder-message', function(event) { handler(event.detail); });
       }
     };
+    const clipboardCallbacks = new Map();
+    let clipboardRequest = 0;
     if (window.chrome && window.chrome.webview) {
       window.chrome.webview.addEventListener('message', function(event) {
         var payload = event.data;
         if (typeof payload === 'string') { try { payload = JSON.parse(payload); } catch (_) {} }
-        window.dispatchEvent(new CustomEvent('binder-message', { detail: payload }));
+        if (payload?.type === 'clipboardResult') {
+          const callback = clipboardCallbacks.get(payload.id);
+          clipboardCallbacks.delete(payload.id);
+          callback?.(payload.ok);
+        } else {
+          window.dispatchEvent(new CustomEvent('binder-message', { detail: payload }));
+        }
       });
     }
+    })();
 )"
 }
 LockWebView(core, ctrl := 0) {
@@ -2351,8 +2397,7 @@ G_OverlayGui.Show("x-4200 y-4200 w" dims["width"] " h" dims["height"] " NoActiva
 G_OverlayCtrl := WebView2.Create(G_OverlayGui.Hwnd, , G_Env)
 G_OverlayCore := G_OverlayCtrl.CoreWebView2
 LockWebView(G_OverlayCore, G_OverlayCtrl)
-G_OverlayCore.SetVirtualHostNameToFolderMapping("binder.local", G_Root, 1)
-G_OverlayCore.AddScriptToExecuteOnDocumentCreatedAsync(BridgeScript())
+PrepareBinderView(G_OverlayCore, "overlay")
 G_OverlayCore.add_WebMessageReceived(OnOverlayMessage)
 G_OverlayCore.Navigate("https://binder.local/ui/overlay.html?v=" G_BuildTag)
 G_OverlayCtrl.Fill()
@@ -2522,10 +2567,10 @@ global G_OverlayHotkey, G_OverlayHotkeyAhk, G_OverlaySize, G_OverlayOpacity, G_O
 G_Enabled := IniRead(G_SettingsFile, "binder", "enabled", "1") = "1"
 G_Gender := StrLower(Trim(IniRead(G_SettingsFile, "binder", "gender", "male"))) = "female" ? "female" : "male"
 SelectTriggerFiles()
-G_DailyGoal := Max(1, IniRead(G_SettingsFile, "binder", "dailyGoal", "250") + 0)
+G_DailyGoal := Max(1, Min(9999, NumberOr(IniRead(G_SettingsFile, "binder", "dailyGoal", "250"), 250)))
 G_DailyGoals := Map()
 for _, day in ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-G_DailyGoals[day] := Max(1, Min(9999, IniRead(G_SettingsFile, "goals", day, G_DailyGoal) + 0))
+G_DailyGoals[day] := Max(1, Min(9999, NumberOr(IniRead(G_SettingsFile, "goals", day, G_DailyGoal), G_DailyGoal)))
 G_DailyGoal := GoalForToday()
 G_Discord := IniRead(G_SettingsFile, "binder", "discord", "")
 G_GaDiscord := IniRead(G_SettingsFile, "binder", "gadis", "")
@@ -2536,15 +2581,16 @@ parsedOverlayHotkey := NormalizeHotkey("F7")
 G_OverlayHotkey := parsedOverlayHotkey["display"]
 G_OverlayHotkeyAhk := parsedOverlayHotkey["ahk"]
 G_OverlaySize := NormalizeOverlaySize(IniRead(G_SettingsFile, "overlay", "size", "normal"))
-G_OverlayOpacity := Max(72, Min(100, Round(IniRead(G_SettingsFile, "overlay", "opacity", "96") + 0)))
-G_OverlayX := IniRead(G_SettingsFile, "overlay", "x", "-1") + 0
-G_OverlayY := IniRead(G_SettingsFile, "overlay", "y", "-1") + 0
-G_PunishmentCooldown := Max(0.5, Min(300, IniRead(G_SettingsFile, "punishments", "cooldown", "3") + 0))
+G_OverlayOpacity := Max(72, Min(100, Round(NumberOr(IniRead(G_SettingsFile, "overlay", "opacity", "96"), 96))))
+G_OverlayX := NumberOr(IniRead(G_SettingsFile, "overlay", "x", "-1"), -1)
+G_OverlayY := NumberOr(IniRead(G_SettingsFile, "overlay", "y", "-1"), -1)
+G_PunishmentCooldown := Max(0.5, Min(300, NumberOr(IniRead(G_SettingsFile, "punishments", "cooldown", "3"), 3)))
 LoadTuneSettings()
 LoadUpdateSettings()
 if FileExist(G_PunishmentFile)
 try G_PunishmentCommands := NormalizePunishmentCommands(FileRead(G_PunishmentFile, "UTF-8"))
 }
+NumberOr(value, fallback) => IsNumber(value) ? value + 0 : fallback
 SaveSettings() {
 global G_SettingsFile, G_Enabled, G_DailyGoal, G_DailyGoals, G_Discord, G_GaDiscord, G_ZgaDiscord
 global G_Gender
@@ -2566,11 +2612,7 @@ IniWrite(Round(G_OverlayX), G_SettingsFile, "overlay", "x")
 IniWrite(Round(G_OverlayY), G_SettingsFile, "overlay", "y")
 IniWrite(G_PunishmentCooldown, G_SettingsFile, "punishments", "cooldown")
 SaveTuneSettings()
-try {
-file := FileOpen(G_PunishmentFile, "w", "UTF-8")
-file.Write(G_PunishmentCommands)
-file.Close()
-}
+WriteTextFile(G_PunishmentFile, G_PunishmentCommands)
 }
 EmptyStatRow() {
 return Map("reports", 0, "replies", 0, "commands", 0, "teleports", 0, "activations", 0)
@@ -2593,7 +2635,9 @@ for line in StrSplit(FileRead(G_StatsFile, "UTF-8"), "`n", "`r") {
 if (line = "" || SubStr(line, 1, 4) = "date")
 continue
 col := StrSplit(line, ",")
-if col.Length < 6
+if col.Length < 6 || !RegExMatch(col[1], "^\d{4}-\d{2}-\d{2}$")
+continue
+if !IsInteger(col[2]) || !IsInteger(col[3]) || !IsInteger(col[4]) || !IsInteger(col[5]) || !IsInteger(col[6])
 continue
 G_Daily[col[1]] := Map(
 "reports", col[2] + 0,
@@ -2612,17 +2656,15 @@ if !FileExist(G_UsageFile)
 return
 for line in StrSplit(FileRead(G_UsageFile, "UTF-8"), "`n", "`r") {
 col := StrSplit(line, "`t")
-if col.Length >= 2 && col[1] != ""
+if col.Length >= 2 && col[1] != "" && IsInteger(col[2])
 G_Usage[col[1]] := col[2] + 0
 }
 }
 ScheduleSave() {
-global G_SaveQueued
-G_SaveQueued := true
 SetTimer(SaveState, -400)
 }
 SaveState() {
-global G_Daily, G_Usage, G_StatsFile, G_UsageFile, G_SaveQueued
+global G_Daily, G_Usage, G_StatsFile, G_UsageFile
 stats := "date,reports,replies,commands,teleports,activations`r`n"
 for day, row in G_Daily
 stats .= day "," row["reports"] "," row["replies"] "," row["commands"] "," row["teleports"] "," row["activations"] "`r`n"
@@ -2631,15 +2673,19 @@ usage := ""
 for trigger, count in G_Usage
 usage .= StrReplace(trigger, "`t", " ") "`t" count "`r`n"
 WriteTextFile(G_UsageFile, usage)
-try SaveSettings()
-G_SaveQueued := false
 }
-WriteTextFile(path, text) {
-try {
-if FileExist(path)
-FileDelete(path)
-FileAppend(text, path, "UTF-8")
-}
+WriteTextFile(path, text, encoding := "UTF-8") {
+    temp := path "." DllCall("GetCurrentProcessId", "uint") ".tmp"
+    try {
+        file := FileOpen(temp, "w", encoding)
+        try file.Write(text)
+        finally file.Close()
+        FileMove(temp, path, true)
+        return true
+    } catch {
+        try FileDelete(temp)
+        return false
+    }
 }
 KnownSection(text) {
 static sections := Map(
@@ -2662,6 +2708,7 @@ return
 }
 current := "Прочее"
 latest := Map()
+latest.CaseSense := "Off"
 order := []
 for rawLine in StrSplit(FileRead(G_TriggerFile, "UTF-8"), "`n", "`r") {
 line := Trim(rawLine)
@@ -2695,6 +2742,8 @@ LoadTriggerChanges() {
 global G_CustomTriggerFile, G_DeletedTriggerFile, G_CustomTriggers, G_DeletedTriggers
 G_CustomTriggers := Map()
 G_DeletedTriggers := Map()
+G_CustomTriggers.CaseSense := "Off"
+G_DeletedTriggers.CaseSense := "Off"
 if FileExist(G_CustomTriggerFile) {
 for rawLine in StrSplit(FileRead(G_CustomTriggerFile, "UTF-8"), "`n", "`r") {
 if Trim(rawLine) = ""
@@ -2731,8 +2780,7 @@ custom .= JsonEscape(trigger) "`t" JsonEscape(item["category"]) "`t" JsonEscape(
 deleted := ""
 for trigger, _ in G_DeletedTriggers
 deleted .= JsonEscape(trigger) "`r`n"
-WriteTextFile(G_CustomTriggerFile, custom)
-WriteTextFile(G_DeletedTriggerFile, deleted)
+return WriteTextFile(G_CustomTriggerFile, custom) && WriteTextFile(G_DeletedTriggerFile, deleted)
 }
 IsValidTriggerName(trigger) {
 return trigger != "" && StrLen(trigger) <= 80 && !RegExMatch(trigger, "[:\r\n\t]")
@@ -2784,25 +2832,20 @@ ResetTriggerChanges() {
 global G_CustomTriggerFile, G_DeletedTriggerFile, G_CustomTriggers, G_DeletedTriggers
 G_CustomTriggers := Map()
 G_DeletedTriggers := Map()
-try {
-if FileExist(G_CustomTriggerFile)
-FileDelete(G_CustomTriggerFile)
-if FileExist(G_DeletedTriggerFile)
-FileDelete(G_DeletedTriggerFile)
-}
+saved := SaveTriggerChanges()
 LoadTriggers()
 RegisterAllHotstrings()
 PushState(true)
 PushOverlayState()
-PushTriggerResult(true, "Пользовательские изменения сброшены")
+PushTriggerResult(saved, saved ? "Пользовательские изменения сброшены" : "Не удалось сбросить изменения")
 }
 ApplyTriggerChanges(message) {
-SaveTriggerChanges()
+saved := SaveTriggerChanges()
 LoadTriggers()
 RegisterAllHotstrings()
 PushState(true)
 PushOverlayState()
-PushTriggerResult(true, message)
+PushTriggerResult(saved, saved ? message : "Не удалось сохранить изменения. Проверьте доступ к файлам триггеров")
 }
 PushTriggerResult(ok, message) {
 global G_Core
@@ -3025,10 +3068,10 @@ G_TunePointHotkey := value
 else
 G_TunePanelHotkey := value
 }
-G_TuneHold := Max(1, Min(200, Round(TuneIniRead("hold", "20") + 0)))
-G_TuneInterval := Max(1, Min(1000, Round(TuneIniRead("interval", "15") + 0)))
-G_TuneX := Round(TuneIniRead("x", "-1") + 0)
-G_TuneY := Round(TuneIniRead("y", "-1") + 0)
+G_TuneHold := Max(1, Min(200, Round(NumberOr(TuneIniRead("hold", "20"), 20))))
+G_TuneInterval := Max(1, Min(1000, Round(NumberOr(TuneIniRead("interval", "15"), 15))))
+G_TuneX := Round(NumberOr(TuneIniRead("x", "-1"), -1))
+G_TuneY := Round(NumberOr(TuneIniRead("y", "-1"), -1))
 G_TuneSound := TuneIniRead("sound", "0") = "1"
 if TuneHasLegacySection()
 SaveTuneSettings()
@@ -3265,6 +3308,7 @@ if G_UpdateAuto && G_UpdateRepo != "" && A_IsCompiled {
 SetTimer(periodic, -8000)
 SetTimer(PeriodicUpdateCheck, 3 * 60 * 60 * 1000)
 } else {
+SetTimer(periodic, 0)
 SetTimer(PeriodicUpdateCheck, 0)
 }
 }
@@ -3283,32 +3327,49 @@ if !(G_Gui && DllCall("IsWindowVisible", "ptr", G_Gui.Hwnd))
 try TrayTip("Откройте биндер (F8), чтобы установить", "Вышла версия " version, "Iconi Mute")
 }
 HttpGetText(url, &status) {
-req := ComObject("WinHttp.WinHttpRequest.5.1")
-req.Open("GET", url, false)
-req.SetTimeouts(5000, 5000, 10000, 15000)
-req.SetRequestHeader("User-Agent", "RukiaBinder-Updater")
-req.SetRequestHeader("Accept", "application/vnd.github+json")
-req.Send()
-status := req.Status
-return req.ResponseText
+    req := GitHubRequest(url, "application/vnd.github+json", 20000)
+    status := req.Status
+    return req.ResponseText
 }
-FindReleaseExe(raw, &url, &sha) {
-url := ""
-sha := ""
-pos := 1
-if pos := RegExMatch(raw, '"browser_download_url"\s*:\s*"([^"]+\.exe)"', &m, pos) {
-url := m[1]
-start := InStr(SubStr(raw, 1, pos), '"url":', false, -1)
-chunk := SubStr(raw, start, pos - start)
-if RegExMatch(chunk, '"digest"\s*:\s*"sha256:([0-9a-fA-F]{64})"', &d)
-sha := StrLower(d[1])
-return true
+GitHubRequest(url, accept, timeoutMs) {
+    req := ComObject("WinHttp.WinHttpRequest.5.1")
+    req.Open("GET", url, true)
+    req.SetTimeouts(5000, 5000, 10000, 15000)
+    req.SetRequestHeader("User-Agent", "RukiaBinder-Updater")
+    req.SetRequestHeader("Accept", accept)
+    req.Option[12] := false ; Keep HTTPS on redirect.
+    req.Send()
+    deadline := A_TickCount + timeoutMs
+    while !req.WaitForResponse(0) {
+        if A_TickCount >= deadline {
+            req.Abort()
+            throw Error("GitHub request timed out")
+        }
+        Sleep(35)
+    }
+    return req
 }
-return false
+ReleaseAsset(release, repo, tag) {
+    assets := release.Get("assets", "")
+    if !(assets is Array)
+        return 0
+    for name in ["RukiaBinder.exe", "RukiaBinder1.exe"] {
+        for asset in assets {
+            if !(asset is Map) || asset.Get("name", "") != name || asset.Get("state", "") != "uploaded"
+                continue
+            url := "https://github.com/" repo "/releases/download/" tag "/" name
+            size := asset.Get("size", 0)
+            if asset.Get("browser_download_url", "") != url || !(size is Integer) || size < 1000000 || size > 100 * 1024 * 1024
+                continue
+            if RegExMatch(asset.Get("digest", ""), "i)^sha256:([a-f0-9]{64})$", &digest)
+                return {url: url, size: size, sha: StrLower(digest[1])}
+        }
+    }
+    return 0
 }
 CheckForUpdate(silent := false) {
-global G_UpdateRepo, G_AppVersion, G_UpdateLatest, G_UpdateNotes, G_UpdateUrl, G_UpdateSha, G_UpdateState
-if G_UpdateState = "checking" || G_UpdateState = "downloading"
+global G_UpdateRepo, G_AppVersion, G_UpdateLatest, G_UpdateNotes, G_UpdateUrl, G_UpdateSha, G_UpdateSize, G_UpdateState
+if G_UpdateState = "checking" || G_UpdateState = "downloading" || G_UpdateState = "restarting"
 return
 if !A_IsCompiled {
 SetUpdateStatus("error", "Обновление работает только в собранном exe")
@@ -3318,6 +3379,8 @@ if G_UpdateRepo = "" {
 SetUpdateStatus("error", "Укажите репозиторий GitHub")
 return
 }
+G_UpdateLatest := G_UpdateNotes := G_UpdateUrl := G_UpdateSha := ""
+G_UpdateSize := 0
 SetUpdateStatus("checking", "Проверяю…")
 try {
 raw := HttpGetText("https://api.github.com/repos/" G_UpdateRepo "/releases/latest", &status)
@@ -3337,71 +3400,94 @@ if status != 200 {
 SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "GitHub ответил с кодом " status ". Попробуйте позже")
 return
 }
-tag := JsonStringField(raw, "tag_name")
-latest := RegExReplace(tag, "i)^v", "")
-if !RegExMatch(latest, "^\d+(\.\d+)*$") {
-SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "Тег релиза должен выглядеть как v3.17")
+try release := JSON.parse(raw)
+catch {
+SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "GitHub вернул некорректные данные о релизе")
 return
 }
+tag := release is Map ? release.Get("tag_name", "") : ""
+if !RegExMatch(tag, "i)^v?(\d+(?:\.\d+){1,3})$", &version) || release.Get("draft", false) || release.Get("prerelease", false) {
+SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "У релиза нет корректного номера версии")
+return
+}
+latest := version[1]
 G_UpdateLatest := latest
 if VerCompare(latest, G_AppVersion) <= 0 {
 G_UpdateNotes := ""
 SetUpdateStatus("current", "У вас последняя версия")
 return
 }
-if !FindReleaseExe(raw, &url, &sha) {
-SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "В релизе " tag " нет exe-файла")
+asset := ReleaseAsset(release, G_UpdateRepo, tag)
+if !asset {
+SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "В релизе " tag " нет EXE с контрольной суммой GitHub")
 return
 }
-G_UpdateUrl := url
-G_UpdateSha := sha
-G_UpdateNotes := JsonUnescape(JsonStringField(raw, "body"))
+G_UpdateUrl := asset.url
+G_UpdateSha := asset.sha
+G_UpdateSize := asset.size
+G_UpdateNotes := release.Get("body", "")
 SetUpdateStatus("available", "Доступна версия " latest)
 NotifyUpdateAvailable(latest)
 }
 InstallUpdate() {
-global G_UpdateUrl, G_UpdateSha, G_UpdateState, G_UpdateLatest
-if G_UpdateState != "available" || G_UpdateUrl = ""
-return
-if G_UpdateSha = "" {
-SetUpdateStatus("error", "GitHub не прислал контрольную сумму файла — обновление отменено")
-return
+    if G_UpdateState != "available" || G_UpdateUrl = "" || G_UpdateSha = ""
+        return
+    exe := A_ScriptFullPath
+    temp := exe ".download"
+    backup := exe ".old"
+    SetUpdateStatus("downloading", "Скачиваю версию " G_UpdateLatest "…")
+    try {
+        req := GitHubRequest(G_UpdateUrl, "application/octet-stream", 90000)
+        if req.Status != 200
+            throw Error("GitHub download failed")
+        stream := ComObject("ADODB.Stream")
+        stream.Type := 1 ; adTypeBinary
+        stream.Open()
+        try {
+            stream.Write(req.ResponseBody)
+            if stream.Size != G_UpdateSize
+                throw Error("Unexpected download size")
+            stream.SaveToFile(temp, 2)
+        } finally stream.Close()
+    } catch {
+        try FileDelete(temp)
+        SetUpdateStatus("available", "Не удалось скачать обновление. Проверьте сеть и права на запись в папку EXE")
+        return
+    }
+    if !ValidateUpdateFile(temp, G_UpdateSize, G_UpdateSha) {
+        try FileDelete(temp)
+        SetUpdateStatus("available", "Скачанный файл не прошёл проверку. Попробуйте скачать обновление снова")
+        return
+    }
+    SetUpdateStatus("restarting", "Перезапускаю…")
+    SaveState()
+    if !ReplaceAndLaunchUpdate(exe, temp, backup, Run) {
+        try FileDelete(temp)
+        if FileExist(backup)
+            SetUpdateStatus("error", "Не удалось выполнить замену. Копия предыдущей версии: " backup)
+        else
+            SetUpdateStatus("available", "Не удалось заменить или запустить EXE. Текущая версия доступна")
+        return
+    }
+    ExitApp()
 }
-exe := A_ScriptFullPath
-tmp := exe ".download"
-old := exe ".old"
-SetUpdateStatus("downloading", "Скачиваю версию " G_UpdateLatest "…")
-try {
-try FileDelete(tmp)
-Download(G_UpdateUrl, tmp)
-} catch {
-SetUpdateStatus("available", "Не удалось скачать. Проверьте интернет и попробуйте ещё раз")
-return
+ValidateUpdateFile(path, size, sha) {
+    try return FileGetSize(path) = size && NumGet(FileRead(path, "RAW m2"), "UShort") = 0x5A4D && FileSha256(path) = sha
+    return false
 }
-if FileGetSize(tmp) < 1000000 || StrGet(FileRead(tmp, "RAW m2"), 2, "CP0") != "MZ" || FileSha256(tmp) != G_UpdateSha {
-try FileDelete(tmp)
-SetUpdateStatus("error", "Скачанный файл не прошёл проверку — обновление отменено")
-return
-}
-try {
-FileMove(exe, old, 1)
-} catch {
-try FileDelete(tmp)
-SetUpdateStatus("error", "Нет прав на запись в папку биндера. Перенесите exe, например, на рабочий стол")
-return
-}
-try {
-FileMove(tmp, exe, 1)
-} catch {
-try FileMove(old, exe, 1)
-try FileDelete(tmp)
-SetUpdateStatus("error", "Не удалось заменить файл — оставлена текущая версия")
-return
-}
-SetUpdateStatus("restarting", "Перезапускаю…")
-SaveState()
-Run('"' exe '"')
-ExitApp()
+ReplaceAndLaunchUpdate(exe, temp, backup, launch) {
+    movedOriginal := false
+    try {
+        FileMove(exe, backup) ; Preserve any existing recovery copy.
+        movedOriginal := true
+        FileMove(temp, exe)
+        launch('"' exe '"')
+        return true
+    } catch {
+        if movedOriginal
+            try FileMove(backup, exe, true)
+        return false
+    }
 }
 FileSha256(path) {
 data := FileRead(path, "RAW")
@@ -3529,18 +3615,27 @@ sent := 0
 aborted := false
 cancelled := false
 try {
-if !PrepareGameFocus(fromUi) {
+game := PrepareGameFocus(fromUi)
+if !game {
 aborted := true
 } else {
 for index, command in commands {
-if G_PunishmentCancel {
+if G_PunishmentCancel || !WinActive("ahk_id " game) {
 cancelled := true
 break
 }
 TapGameKey("t")
 Sleep(index = 1 ? 620 : 430)
+if G_PunishmentCancel || !WinActive("ahk_id " game) {
+cancelled := true
+break
+}
 SendText(command)
 Sleep(120)
+if G_PunishmentCancel || !WinActive("ahk_id " game) {
+cancelled := true
+break
+}
 TapGameKey("Enter")
 sent += 1
 G_PunishmentProgress := sent
@@ -3599,58 +3694,118 @@ try WinWaitActive("ahk_id " game, , 1.2)
 if WinActive("ahk_id " game)
 Sleep(180)
 }
-return !(G_Gui && WinActive("ahk_id " G_Gui.Hwnd))
+return game && WinActive("ahk_id " game) ? game : 0
 }
 TriggerFired(item, *) {
-global G_Discord, G_GaDiscord, G_ZgaDiscord
-replacement := item["text"]
-replacement := StrReplace(replacement, "%dis%", G_Discord)
-replacement := StrReplace(replacement, "%gadis%", G_GaDiscord)
-replacement := StrReplace(replacement, "%zgadis%", G_ZgaDiscord)
-SendReplacement(replacement)
-RecordActivation(item, InStr(replacement, "{rep}", false) > 0)
+    ; Send each expansion as one AHK thread so that hotstrings cannot interleave keystrokes.
+    Critical("On")
+    replacement := StrReplace(item["text"], "%dis%", G_Discord)
+    replacement := StrReplace(replacement, "%gadis%", G_GaDiscord)
+    replacement := StrReplace(replacement, "%zgadis%", G_ZgaDiscord)
+    isReport := InStr(replacement, "{rep}", false) > 0
+    SendReplacement(replacement)
+    RecordActivation(item, isReport)
 }
 SendReplacement(text) {
-pos := 1
-while RegExMatch(text, "i)\{(?:space|enter|rep|left\s+\d+|!)\}", &m, pos) {
-if m.Pos > pos
-PasteFast(SubStr(text, pos, m.Pos - pos))
-token := StrLower(SubStr(m[0], 2, StrLen(m[0]) - 2))
-if token = "space"
-SendText(" ")
-else if token = "enter"
-Send("{Enter}")
-else if token = "!"
-SendText("!")
-else if InStr(token, "left") {
-amount := RegExReplace(token, "\D") + 0
-if amount > 0
-Send("{Left " amount "}")
+    ; Fold literal markers into text. Real key sequences use SendText so a pending
+    ; paste cannot race ahead of Enter or a caret movement in the chat field.
+    text := RegExReplace(text, "i)\{rep\}")
+    text := RegExReplace(text, "i)\{space\}", " ")
+    text := StrReplace(text, "{!}", "!")
+    pattern := "i)\{(?:enter|left\s+(\d+))\}"
+    if !RegExMatch(text, pattern) {
+        if text != ""
+            PasteFast(text)
+        return
+    }
+    pos := 1
+    while RegExMatch(text, pattern, &marker, pos) {
+        if marker.Pos > pos
+            SendText(SubStr(text, pos, marker.Pos - pos))
+        if marker[1] = ""
+            Send("{Enter}")
+        else if marker[1] + 0 > 0
+            Send("{Left " (marker[1] + 0) "}")
+        pos := marker.Pos + marker.Len
+    }
+    if pos <= StrLen(text)
+        SendText(SubStr(text, pos))
 }
-pos := m.Pos + m.Len
+ClipboardSequence() => DllCall("GetClipboardSequenceNumber", "uint")
+PasteFast(text) {
+    global G_Paste
+    target := WinExist("A")
+    if G_Paste || DllCall("GetOpenClipboardWindow", "ptr") {
+        SendText(text)
+        return
+    }
+    try {
+        sequence := ClipboardSequence()
+        original := ClipboardAll()
+        if ClipboardSequence() != sequence {
+            if WinActive("ahk_id " target)
+                SendText(text)
+            return
+        }
+        A_Clipboard := text
+        G_Paste := {original: original, sequence: ClipboardSequence(), attempts: 0}
+    } catch {
+        if WinActive("ahk_id " target)
+            SendText(text)
+        return
+    }
+    if WinActive("ahk_id " target) {
+        SendInput("^v")
+        SetTimer(RestoreClipboard, -200)
+    } else {
+        RestoreClipboard()
+    }
 }
-if pos <= StrLen(text)
-PasteFast(SubStr(text, pos))
+RestoreClipboard(exiting := false) {
+    global G_Paste
+    Critical("On")
+    if !G_Paste
+        return
+    if ClipboardSequence() != G_Paste.sequence {
+        G_Paste := 0
+        return
+    }
+    try {
+        if DllCall("GetOpenClipboardWindow", "ptr")
+            throw Error("Clipboard is busy")
+        A_Clipboard := G_Paste.original
+        G_Paste := 0
+    } catch {
+        if !exiting && ++G_Paste.attempts <= 5
+            SetTimer(RestoreClipboard, -80)
+        else
+            G_Paste := 0
+    }
 }
-PasteFast(t) {
-try {
-s:=ClipboardAll()
-A_Clipboard:=t
-} catch {
-SendText(t)
-return
+CopyToClipboard(sender, id, text) {
+    if !RegExMatch(id, "^\d{1,12}$")
+        return
+    SetTimer(CompleteClipboardCopy.Bind(sender, id, text, 0), -1)
 }
-SendInput("^v")
-Sleep(200)
-Loop 5 {
-try {
-A_Clipboard:=s
-break
-} catch
-Sleep(100)
+CompleteClipboardCopy(sender, id, text, attempt) {
+    Critical("On")
+    ok := false
+    if text != "" && StrLen(text) <= 30000 {
+        try {
+            if G_Paste || DllCall("GetOpenClipboardWindow", "ptr")
+                throw Error("Clipboard is busy")
+            A_Clipboard := text
+            ok := true
+        } catch {
+            if attempt < 8 {
+                SetTimer(CompleteClipboardCopy.Bind(sender, id, text, attempt + 1), -100)
+                return
+            }
+        }
+    }
+    try sender.PostWebMessageAsString(JsonDump(Map("type", "clipboardResult", "id", id, "ok", ok ? 1 : 0)))
 }
-}
-                      MetricForCategory(category) {
+MetricForCategory(category) {
 if category = "Телепорты"
 return "teleports"
 if category = "Команды" || category = "Наказания"
@@ -3801,26 +3956,42 @@ out.Push(Map(
 return out
 }
 OnWebMessage(sender, args) {
-raw := args.TryGetWebMessageAsString()
-RouteMessage(raw)
+    if !BinderPage(args.Source, "index")
+        return
+    try raw := args.TryGetWebMessageAsString()
+    catch
+        return
+    cmd := WebCommand(raw)
+    if cmd = "copyText"
+        CopyToClipboard(sender, JsonStringField(raw, "id"), JsonStringField(raw, "text"))
+    else if cmd != ""
+        RouteMessage(raw, cmd)
 }
-RouteMessage(raw) {
+WebCommand(raw) {
+    try {
+        payload := JSON.parse(raw)
+        if payload is Map && payload.Get("cmd", "") is String
+            return payload.Get("cmd", "")
+    }
+    return ""
+}
+RouteMessage(raw, cmd) {
 global G_TunePanelShown
 global G_Gui, G_Enabled, G_DailyGoal, G_DailyGoals, G_Discord, G_GaDiscord, G_ZgaDiscord, G_TriggerFile
-if InStr(raw, '"cmd":"ready"') {
+if cmd = "ready" {
 PushState(true)
-} else if InStr(raw, '"cmd":"window"') {
+} else if cmd = "window" {
 action := JsonStringField(raw, "action")
 switch action {
 case "drag": DragBinder()
 case "min": G_Gui.Minimize()
 case "close": HideBinder()
 }
-} else if InStr(raw, '"cmd":"toggleEnabled"') {
+} else if cmd = "toggleEnabled" {
 ToggleEnabled()
-} else if InStr(raw, '"cmd":"setGender"') {
+} else if cmd = "setGender" {
 SetTriggerGender(JsonStringField(raw, "gender"))
-} else if InStr(raw, '"cmd":"setSettings"') {
+} else if cmd = "setSettings" {
 goalsSpec := JsonStringField(raw, "goals")
 if goalsSpec != "" {
 ApplyDailyGoals(goalsSpec)
@@ -3834,73 +4005,76 @@ G_GaDiscord := JsonStringField(raw, "gadis")
 G_ZgaDiscord := JsonStringField(raw, "zgadis")
 SaveSettings()
 PushState(false)
-} else if InStr(raw, '"cmd":"setWeekReports"') {
+} else if cmd = "setWeekReports" {
 ApplyWeekReports(JsonStringField(raw, "days"))
-} else if InStr(raw, '"cmd":"setOverlaySettings"') {
+} else if cmd = "setOverlaySettings" {
 ApplyOverlaySettings(raw)
-} else if InStr(raw, '"cmd":"previewOverlay"') {
+} else if cmd = "previewOverlay" {
 ShowOverlay()
-} else if InStr(raw, '"cmd":"tunePanelHidden"') {
+} else if cmd = "tunePanelHidden" {
 G_TunePanelShown := false
-} else if InStr(raw, '"cmd":"checkUpdate"') {
+} else if cmd = "checkUpdate" {
 SetTimer(() => CheckForUpdate(false), -10)
-} else if InStr(raw, '"cmd":"installUpdate"') {
+} else if cmd = "installUpdate" {
 SetTimer(InstallUpdate, -10)
-} else if InStr(raw, '"cmd":"setUpdateSettings"') {
+} else if cmd = "setUpdateSettings" {
 ApplyUpdateSettings(raw)
-} else if InStr(raw, '"cmd":"setTuneSettings"') {
+} else if cmd = "setTuneSettings" {
 ApplyTuneSettings(raw)
-} else if InStr(raw, '"cmd":"setPunishmentSettings"') {
+} else if cmd = "setPunishmentSettings" {
 ApplyPunishmentSettings(raw)
-} else if InStr(raw, '"cmd":"runPunishments"') {
+} else if cmd = "runPunishments" {
 RunPunishmentBatchFromUi()
-} else if InStr(raw, '"cmd":"stopPunishments"') {
+} else if cmd = "stopPunishments" {
 StopPunishmentBatch()
-} else if InStr(raw, '"cmd":"restartBinder"') {
+} else if cmd = "restartBinder" {
 SetTimer(RestartBinder, -160)
-} else if InStr(raw, '"cmd":"saveTrigger"') {
+} else if cmd = "saveTrigger" {
 SaveTriggerFromMessage(raw)
-} else if InStr(raw, '"cmd":"deleteTrigger"') {
+} else if cmd = "deleteTrigger" {
 DeleteTriggerFromMessage(raw)
-} else if InStr(raw, '"cmd":"resetTriggerChanges"') {
+} else if cmd = "resetTriggerChanges" {
 ResetTriggerChanges()
-} else if InStr(raw, '"cmd":"refreshData"') {
+} else if cmd = "refreshData" {
 StartRefresh(JsonStringField(raw, "target"))
-} else if InStr(raw, '"cmd":"openUrl"') {
+} else if cmd = "openUrl" {
 OpenExternalUrl(JsonStringField(raw, "url"))
-} else if InStr(raw, '"cmd":"reloadTriggers"') {
+} else if cmd = "reloadTriggers" {
 LoadTriggers()
 RegisterAllHotstrings()
 PushState(true)
 PushOverlayState()
-} else if InStr(raw, '"cmd":"openTriggerFile"') {
+} else if cmd = "openTriggerFile" {
 Run('explorer.exe /select,"' G_TriggerFile '"')
 }
 }
 OnOverlayMessage(sender, args) {
-raw := args.TryGetWebMessageAsString()
-if InStr(raw, '"cmd":"ready"') {
+if !BinderPage(args.Source, "overlay")
+return
+try raw := args.TryGetWebMessageAsString()
+catch
+return
+cmd := WebCommand(raw)
+if cmd = "ready" {
 PushOverlayState()
-} else if InStr(raw, '"cmd":"window"') {
+} else if cmd = "window" {
 action := JsonStringField(raw, "action")
 if action = "drag"
 DragOverlay()
 else if action = "close"
 HideOverlay()
-} else if InStr(raw, '"cmd":"copyText"') {
-text := JsonStringField(raw, "text")
-if text != "" && StrLen(text) <= 30000
-A_Clipboard := text
-} else if InStr(raw, '"cmd":"openSection"') {
+} else if cmd = "copyText" {
+CopyToClipboard(sender, JsonStringField(raw, "id"), JsonStringField(raw, "text"))
+} else if cmd = "openSection" {
 view := JsonStringField(raw, "view")
 allowed := Map("home", 1, "triggers", 1, "items", 1, "weapons", 1, "rules", 1, "info", 1, "settings", 1)
 if allowed.Has(view)
 OpenBinderSection(view, JsonStringField(raw, "query"))
-} else if InStr(raw, '"cmd":"toggleEnabled"') {
+} else if cmd = "toggleEnabled" {
 ToggleEnabled()
-} else if InStr(raw, '"cmd":"openPunishments"') {
+} else if cmd = "openPunishments" {
 OpenBinderSection("home", "__punishments__")
-} else if InStr(raw, '"cmd":"restartBinder"') {
+} else if cmd = "restartBinder" {
 HideOverlay()
 SetTimer(RestartBinder, -160)
 }
@@ -3919,8 +4093,8 @@ payload := Map(
 try G_OverlayCore.PostWebMessageAsString(JsonDump(payload))
 }
 OpenExternalUrl(url) {
-if RegExMatch(url, "i)^https://[\w.-]+/")
-try Run(url)
+if RegExMatch(url, 'i)^https://[a-z0-9.-]+(?::\d+)?/[^\s"<>]*$')
+    try Run(url)
 }
 ApplyWeekReports(spec) {
 global G_Daily
@@ -3932,7 +4106,7 @@ pair := StrSplit(Trim(part), "=")
 if pair.Length < 2
 continue
 day := Trim(pair[1])
-if !RegExMatch(day, "^\d{4}-\d{2}-\d{2}$")
+if !RegExMatch(day, "^\d{4}-\d{2}-\d{2}$") || !IsNumber(pair[2])
 continue
 value := Max(0, Min(99999, Round(pair[2] + 0)))
 if !G_Daily.Has(day)
@@ -4023,35 +4197,39 @@ FinishScrape(false, "Не удалось запустить сборщик да�
 }
 }
 OnScrapeMessage(sender, args) {
-try HandleScrapeMessage(args.TryGetWebMessageAsString())
+    if !G_ScrapeCore || sender.Ptr != G_ScrapeCore.Ptr || G_ScrapeClosed
+        return
+    host := G_ScrapeMode = "rules" ? "forum\.majestic-rp\.ru" : "(?:www\.)?fletcher-wiki\.com"
+    if RegExMatch(args.Source, "^https://" host "/")
+        try HandleScrapeMessage(args.TryGetWebMessageAsString())
 }
 HandleScrapeMessage(raw) {
-global G_ScrapeMode, G_ScrapeBuffer, G_ScrapeSeen
-if G_ScrapeMode = ""
-return
-if InStr(raw, '"rb":"progress"') {
-done := RegExMatch(raw, '"done":(\d+)', &md) ? md[1] + 0 : 0
-total := RegExMatch(raw, '"total":(\d+)', &mt) ? mt[1] + 0 : 0
-PushRefresh("progress", G_ScrapeMode, done, total, JsonStringField(raw, "label"), "")
-return
-}
-if InStr(raw, '"rb":"error"') {
-FinishScrape(false, JsonStringField(raw, "message"))
-return
-}
-if !InStr(raw, '"rb":"chunk"')
-return
-marker := '"body":"'
-pos := InStr(raw, marker)
-if !pos
-return
-body := SubStr(raw, pos + StrLen(marker))
-body := SubStr(body, 1, StrLen(body) - 2)
-G_ScrapeBuffer .= JsonUnescape(body)
-G_ScrapeSeen += 1
-parts := RegExMatch(raw, '"parts":(\d+)', &mp) ? mp[1] + 0 : 1
-if G_ScrapeSeen >= parts
-FinishScrape(true, "")
+    global G_ScrapeBuffer, G_ScrapeSeen
+    static expected := 0
+    message := JSON.parse(raw)
+    if !(message is Map)
+        return
+    switch message.Get("rb", "") {
+    case "progress":
+        PushRefresh("progress", G_ScrapeMode, message.Get("done", 0), message.Get("total", 0), message.Get("label", ""), "")
+    case "error":
+        FinishScrape(false, message.Get("message", ""))
+    case "chunk":
+        if message.Get("mode", "") != G_ScrapeMode
+            return
+        index := message.Get("index", -1)
+        parts := message.Get("parts", 0)
+        body := message.Get("body", "")
+        if !G_ScrapeSeen
+            expected := parts
+        if !(parts is Integer) || parts < 1 || parts > 500 || parts != expected || index != G_ScrapeSeen || !(body is String) || StrLen(body) > 96000 {
+            FinishScrape(false, "Справочник получен не полностью. Попробуйте обновить его снова")
+            return
+        }
+        G_ScrapeBuffer .= body
+        if ++G_ScrapeSeen = parts
+            FinishScrape(true, "")
+    }
 }
 FinishScrape(ok, message) {
 global G_ScrapeMode, G_ScrapeBuffer, G_ScrapeClosed
@@ -4064,10 +4242,10 @@ if (ok && StrLen(G_ScrapeBuffer) > 200) {
 file := ScrapeFile(mode)
 saved := false
 try {
-if FileExist(file)
-FileDelete(file)
-FileAppend(G_ScrapeBuffer, file, "UTF-8-RAW")
-saved := true
+data := JSON.parse(G_ScrapeBuffer)
+records := data is Map ? data.Get(mode = "rules" ? "docs" : mode, "") : ""
+if records is Array && records.Length
+saved := WriteTextFile(file, G_ScrapeBuffer, "UTF-8-RAW")
 }
 if saved
 PushRefresh("done", mode, 0, 0, "", "")
@@ -4148,6 +4326,12 @@ value := StrReplace(value, '"', '\"')
 value := StrReplace(value, "`r", "\r")
 value := StrReplace(value, "`n", "\n")
 value := StrReplace(value, "`t", "\t")
+pos := 1
+while RegExMatch(value, '[\x01-\x1f]', &control, pos) {
+    escaped := Format("\u{:04X}", Ord(control[0]))
+    value := SubStr(value, 1, control.Pos - 1) escaped SubStr(value, control.Pos + 1)
+    pos := control.Pos + StrLen(escaped)
+}
 return value
 }
 JsonDump(value) {

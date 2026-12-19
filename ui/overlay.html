@@ -33,7 +33,7 @@
     .clear { position:absolute; right:10px; top:9px; display:none; }
     .clear.show { display:grid; }
     .rule-filters { display:flex; flex-wrap:wrap; gap:4px; padding:6px 10px; border-bottom:1px solid var(--line); background:#111; }
-    .rule-filter { min-height:21px; padding:2px 7px; border:1px solid #292929; border-radius:5px; background:#151515; color:#858585; cursor:pointer; font-size:8px; font-weight:750; white-space:nowrap; }
+    .rule-filter { min-height:24px; padding:2px 7px; border:1px solid #292929; border-radius:5px; background:#151515; color:#aaa; cursor:pointer; font-size:10px; font-weight:650; white-space:nowrap; }
     .rule-filter:hover { border-color:#4b3a3d; color:#d5d5d5; }
     .rule-filter.active { border-color:#6a4f54; background:var(--accent-soft); color:#fff; }
     .rule-filter.favorite { color:#b89b67; }
@@ -53,6 +53,8 @@
       padding:6px 9px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--text); cursor:pointer; text-align:left;
     }
     .entry:hover, .entry.selected { border-color:var(--line); background:var(--panel-2); }
+    .result-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:4px; min-width:0; }
+    .result-row > .copy-rule { margin:7px 0 0; }
     .entry-copy { min-width:0; }
     .entry b { display:block; overflow:hidden; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
     .entry small { display:block; margin-top:2px; overflow:hidden; color:var(--muted); font-size:8.5px; text-overflow:ellipsis; white-space:nowrap; }
@@ -60,7 +62,7 @@
     .rule-entry .entry-copy b { overflow:visible; line-height:1.45; text-overflow:clip; white-space:normal; }
     .rule-entry .entry-copy small { overflow:visible; margin-top:4px; line-height:1.4; text-overflow:clip; white-space:normal; }
     .rule-entry .entry-side { align-self:start; padding-top:1px; }
-    .entry code { color:#aa7780; font:700 10px ui-monospace,Consolas,monospace; white-space:nowrap; }
+    .entry code { max-width:min(36vw, 154px); overflow:hidden; text-overflow:ellipsis; color:#c28d97; font:700 10px ui-monospace,Consolas,monospace; white-space:nowrap; }
     .entry-side { display:flex; align-items:center; gap:7px; }
     .entry-tag { padding:2px 5px; border:1px solid var(--line); border-radius:4px; color:#777; font-size:8px; white-space:nowrap; }
     .copy-rule { width:24px; height:24px; display:grid; place-items:center; flex:0 0 auto; margin-left:2px; border:1px solid var(--line); border-radius:5px; background:#171717; color:#8d8d8d; cursor:pointer; }
@@ -73,10 +75,19 @@
     .engine-state { margin-left:auto; color:#898989; }
     .engine-state::before { content:""; display:inline-block; width:5px; height:5px; margin-right:5px; border-radius:50%; background:#777; vertical-align:1px; }
     .engine-state.on::before { background:#70a886; box-shadow:0 0 8px rgba(112,168,134,.5); }
+    :where(button, input):focus-visible { outline:2px solid #c28d97; outline-offset:-2px; }
+    .copy-status:empty { display:none; }
+    .copy-status:not(:empty) ~ .shortcut { display:none; }
     @media (max-width:540px) {
       .quick-grid { gap:5px; }
       .quick { padding-inline:7px; font-size:9px; }
       .body { padding:8px; }
+    }
+    @media (max-width:390px) {
+      .quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .rule-filters { flex-wrap:nowrap; overflow-x:auto; }
+      .footer { gap:6px; flex-wrap:wrap; padding-block:4px; }
+      .entry { gap:5px; }
     }
   </style>
 </head>
@@ -112,7 +123,7 @@
       </div>
       <div class="result-list" id="results" hidden></div>
     </section>
-    <footer class="footer"><span>↑↓ навигация</span><span>Enter — выбрать</span><span>Esc — закрыть</span><span class="engine-state on" id="engineState">Триггеры включены</span></footer>
+    <footer class="footer"><span class="copy-status" id="copyStatus" role="status"></span><span class="shortcut">↑↓ навигация</span><span class="shortcut">Enter — выбрать</span><span class="shortcut">Esc — закрыть</span><span class="engine-state on" id="engineState">Триггеры включены</span></footer>
   </main>
   <script>
     const send = payload => { if (window.BinderHost) window.BinderHost.send(payload); };
@@ -177,9 +188,11 @@
       const side = entry.kind === 'trigger'
         ? `<code>${esc(entry.trigger)}</code>`
         : entry.kind === 'rule'
-          ? `<span class="entry-side">${entry.favorite ? '<span title="Избранная тема">★</span>' : ''}<code>${esc(entry.ruleNum || '—')}</code><span class="entry-tag">ПРАВИЛО</span><span class="copy-rule" data-copy-rule="${index}" role="button" aria-label="Копировать правило" title="Копировать правило"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></span></span>`
+          ? `<span class="entry-side">${entry.favorite ? '<span title="Избранная тема">★</span>' : ''}<code>${esc(entry.ruleNum || '—')}</code></span>`
           : `<span class="entry-tag">${entry.kind === 'section' ? 'РАЗДЕЛ' : 'ДЕЙСТВИЕ'}</span>`;
-      return `<button class="entry ${entry.kind === 'rule' ? 'rule-entry' : ''} ${index === selected ? 'selected' : ''}" data-result="${index}"><span class="entry-copy"><b>${esc(entry.label)}</b><small>${esc(entry.hint || '')}</small></span>${side}</button>`;
+      const result = `<button class="entry ${entry.kind === 'rule' ? 'rule-entry' : ''} ${index === selected ? 'selected' : ''}" data-result="${index}"><span class="entry-copy"><b>${esc(entry.label)}</b><small>${esc(entry.hint || '')}</small></span>${side}</button>`;
+      if (entry.kind !== 'rule') return result;
+      return `<div class="result-row">${result}<button class="copy-rule" data-copy-rule="${index}" aria-label="Копировать правило" title="Копировать правило"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>`;
     }
 
     function ruleClipboardText(entry) {
@@ -189,14 +202,25 @@
       return lines.filter(Boolean).join('\n');
     }
 
-    function copyRule(entry, control) {
+    let copyStatusTimer;
+    async function copyRule(entry, control) {
       if (!entry || entry.kind !== 'rule') return;
-      send({ cmd:'copyText', text:ruleClipboardText(entry) });
-      control.classList.add('copied');
-      control.title = 'Скопировано';
-      const old = control.innerHTML;
-      control.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4 10-10"/></svg>';
-      setTimeout(() => { control.classList.remove('copied'); control.title = 'Копировать правило'; control.innerHTML = old; }, 1200);
+      const status = document.getElementById('copyStatus');
+      control.disabled = true;
+      try {
+        const text = ruleClipboardText(entry);
+        if (window.BinderHost?.copy) await window.BinderHost.copy(text);
+        else await navigator.clipboard.writeText(text);
+        status.textContent = 'Правило скопировано';
+        control.classList.add('copied');
+        setTimeout(() => control.classList.remove('copied'), 1200);
+      } catch (_) {
+        status.textContent = 'Не удалось скопировать правило';
+      } finally {
+        control.disabled = false;
+        clearTimeout(copyStatusTimer);
+        copyStatusTimer = setTimeout(() => { status.textContent = ''; }, 2500);
+      }
     }
 
     function ruleSearchText(rule, section, doc) {
@@ -332,22 +356,16 @@
     document.getElementById('settings').onclick = event => { event.stopPropagation(); send({ cmd:'openSection', view:'settings', query:'__overlay__' }); };
     document.getElementById('close').onclick = event => { event.stopPropagation(); send({ cmd:'window', action:'close' }); };
     document.getElementById('dragHandle').addEventListener('pointerdown', event => { if (!event.target.closest('button')) send({ cmd:'window', action:'drag' }); });
-    const scrollBody = document.getElementById('body');
-    scrollBody.addEventListener('wheel', event => {
-      if (event.ctrlKey || (!event.deltaY && !event.deltaX)) return;
-      event.preventDefault();
-      const scale = event.deltaMode === 1 ? 34 : event.deltaMode === 2 ? scrollBody.clientHeight : 1;
-      scrollBody.scrollTop += (event.deltaY || event.deltaX) * scale;
-    }, { passive:false });
     window.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); send({ cmd:'window', action:'close' }); return; }
-      if (!resultEntries.length || !document.getElementById('search').value.trim()) return;
+      if (event.target !== document.getElementById('search') || !resultEntries.length || !event.target.value.trim()) return;
       if (event.key === 'ArrowDown') selected = (selected + 1) % resultEntries.length;
       else if (event.key === 'ArrowUp') selected = (selected - 1 + resultEntries.length) % resultEntries.length;
       else if (event.key === 'Enter') { event.preventDefault(); activate(resultEntries[selected]); return; }
       else return;
       event.preventDefault();
-      renderSearch();
+      document.querySelector('[data-result].selected')?.classList.remove('selected');
+      document.querySelector(`[data-result="${selected}"]`)?.classList.add('selected');
       document.querySelector('[data-result].selected')?.scrollIntoView({ block:'nearest' });
     });
     window.addEventListener('storage', event => {

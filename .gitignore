@@ -1,0 +1,10 @@
+/dist/
+/data/*.ini
+/data/*.csv
+/data/*.tsv
+/data/deleted_triggers*.txt
+/data/*.default.txt
+/data/punishments.txt
+/data/weapons.json
+/webview/
+/tests/node_modules/

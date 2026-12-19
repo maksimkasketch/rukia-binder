@@ -1527,11 +1527,102 @@
     body.hud :is(button:not(.toggle), input, select, textarea, kbd, .tag, .item-id, .item-thumb, .guide-thumb, .nav-badge, .hotkey-box, .week-day, .goal-card, .settings-badge, .key, .preset-swatch, .home-row, .trigger-row, .punishment-queue, .punishment-queue-list, .appearance-preview, .palette-details) { border-radius: 0; }
     body.hud .hud-home .punishment-card .login-head-copy { flex: 1 1 100%; }
     body.hud .hud-home .punishment-card .login-head .secondary-button { margin-left: auto; }
+    :where(button, input, select, textarea, a, summary):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    .nav-toggle { display: none; }
+    .top-tools { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .top-actions, .top-search, .top-search input, .title-drag { min-width: 0; }
+    .top-search input { width: clamp(100px, 16vw, 168px); }
+    .top-search:has(input:disabled), .top-proxy:empty { display: none; }
+    .top-pill, .window-controls { flex-shrink: 0; }
+    .trigger-category, .trigger-output { font-size: 11px; }
+    .trigger-code { font-size: 12px; }
+    .trigger-actions button { min-width: 24px; min-height: 28px; }
+    .modal { max-height: calc(100dvh - 32px); overflow: auto; }
+    .modal-fields > *, .settings-form-grid > *, .settings-split > *, .custom-builder-fields > * { min-width: 0; }
+    .settings-pane-step, .settings-tab-num { display: none; }
+    .settings-tab { grid-template-columns: minmax(0, 1fr); min-height: 42px; }
+    .settings-tab-copy b, .settings-tab-copy small { white-space: normal; }
+    .source-setting-copy span { overflow-wrap: anywhere; white-space: normal; }
+    .goal-day-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 78px), 1fr)); }
+    .home-lists { grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); }
+    .item-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 244px), 1fr)); }
+    .guide-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
+    body.hud .weapon-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+    body.hud .wcard-ammo b { overflow-wrap: anywhere; white-space: normal; }
+    body.hud .wcard-meta { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .zone-map-card, .zone-map-frame { min-height: min(420px, 65dvh); }
+    @media (max-width: 1120px) {
+      body.ui-dark .titlebar, .titlebar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        height: auto;
+        flex-basis: auto;
+        align-items: center;
+        gap: 6px 10px;
+        padding: 8px 12px;
+      }
+      .title-drag { grid-area: 1 / 1; }
+      .top-actions { display: contents; }
+      .window-controls { grid-area: 1 / 2; justify-self: end; }
+      .top-tools { grid-column: 1 / -1; }
+      .top-tools:not(:has(.top-pill:not([hidden]), .top-search:not(:has(input:disabled)))) { display: none; }
+      .top-tools, .top-proxy { flex-wrap: wrap; }
+      .top-search { flex: 1 1 130px; }
+      .top-search input { width: 100%; }
+      .trigger-head, .trigger-row { grid-template-columns: minmax(72px, 1fr) minmax(64px, .75fr) minmax(0, 1.4fr) 42px 88px; gap: 8px; }
+    }
+    @media (max-width: 920px) {
+      .settings-board { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+      .settings-rail { border-right: 0; border-bottom: 1px solid var(--paper-line); padding: 10px 12px; }
+      .settings-rail-kicker, .settings-rail-title, .settings-local-note { display: none; }
+      .settings-tabs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr)); margin: 0; }
+      .settings-pane-head, .settings-pane-body { padding: 14px; }
+      .content { padding: 14px 14px 32px; }
+      .sidebar { min-width: 0; }
+      .settings-section-head, .settings-section-actions, .source-setting-side { flex-wrap: wrap; }
+      .about-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .shell { grid-template-columns: minmax(0, 1fr); }
+      .sidebar {
+        display: none;
+        position: absolute;
+        inset: 45px auto 0 0;
+        width: min(255px, 90vw);
+        z-index: 20;
+      }
+      .shell.nav-open .sidebar { display: flex; }
+      .nav-toggle {
+        display: grid;
+        place-items: center;
+        min-width: 36px;
+        min-height: 32px;
+        align-self: start;
+        grid-area: 1 / 1;
+        justify-self: start;
+      }
+      .title-drag { margin-left: 46px; }
+      .title-drag .page-heading { font-size: 15px; }
+      .title-drag .page-subtitle { display: none; }
+      .trigger-head > :nth-child(2), .trigger-row > :nth-child(2) { display: none; }
+      .trigger-head, .trigger-row { grid-template-columns: minmax(65px, 1fr) minmax(0, 1.6fr) 36px 80px; }
+      .goal-pattern-tools, .settings-choice-grid, .settings-split, .modal-fields { grid-template-columns: minmax(0, 1fr); }
+      .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .source-setting { grid-template-columns: 34px minmax(0, 1fr); }
+      .source-setting-side { grid-column: 2; }
+      .custom-display-card:is(.size-quarter, .size-third, .size-half) { grid-column: 1 / -1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body class="hud ui-dark">
   <div class="shell">
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar">
       <div class="brand">
         <div class="brand-copy">
           <div class="brand-name">BINDER</div>
@@ -1606,17 +1697,21 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.4a7.6 7.6 0 0 1-7.6 7.6H8.6L4 22.6v-4.4A7.6 7.6 0 0 1 8.6 4.8h4.8A7.6 7.6 0 0 1 21 12.4Z"/><path d="M9 12.3h.01M12.5 12.3h.01M16 12.3h.01"/></svg>
           <span>ds - <b>skifzytsarev</b></span>
         </div>
-        <div class="version">BINDER · 3.26</div>
+        <div class="version">BINDER · 3.27</div>
       </div>
     </aside>
 
     <main class="workspace">
       <header class="titlebar">
+        <button class="window-btn nav-toggle" id="navToggle" aria-label="Меню" aria-controls="sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
         <div class="title-drag" id="titleDrag">
           <div class="page-heading" id="pageHeading">Главная</div>
           <div class="page-subtitle" id="pageSubtitle">Обзор работы биндера</div>
         </div>
         <div class="top-actions">
+          <div class="top-tools">
           <div class="top-proxy" id="topProxy"></div>
           <button class="top-pill" id="topSort" hidden>Сортировать</button>
           <button class="top-pill" id="topFilter" hidden>
@@ -1627,6 +1722,7 @@
             <input id="globalSearch" autocomplete="off" spellcheck="false" placeholder="Поиск">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           </label>
+          </div>
           <div class="window-controls">
             <button class="window-btn" data-window="min" aria-label="Свернуть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>
             <button class="window-btn close" data-window="close" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
@@ -2065,14 +2161,14 @@
                     <div class="settings-actions"><button class="secondary-button" id="tuneHide" type="button">Скрыть панель</button><button class="primary-button" id="tuneSave">Сохранить настройки</button></div>
                   </section>
                   <section class="settings-section" id="updateSection">
-                    <div class="settings-section-head"><div><h3>Обновления</h3><p>Когда выходит новая версия, биндер сам предложит её установить. Настройки, триггеры и статистика при обновлении сохраняются.</p></div><span class="section-meta" id="updateVersion">Версия 3.26</span></div>
+                    <div class="settings-section-head"><div><h3>Обновления</h3><p>Когда выходит новая версия, биндер сам предложит её установить. Настройки, триггеры и статистика при обновлении сохраняются.</p></div><span class="section-meta" id="updateVersion">Версия 3.27</span></div>
                     <div class="custom-enable-row custom-option-row" style="margin-top:13px"><div><b>Проверять автоматически</b><span>При запуске и раз в 3 часа. Если вышла новая версия, биндер покажет окно с предложением обновиться — сам без вашего согласия ничего не устанавливает.</span></div><button class="toggle" id="updateAutoToggle" aria-label="Проверять обновления при запуске" aria-pressed="true"></button></div>
                     <div class="field-hint" id="updateStatus" style="margin-top:12px"></div>
                     <pre id="updateNotes" hidden style="white-space:pre-wrap;margin:10px 0 0;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-family:inherit;font-size:12.5px !important;line-height:1.5;max-height:220px;overflow:auto"></pre>
                     <div class="settings-actions"><button class="secondary-button" id="checkUpdate" type="button">Проверить обновления</button><button class="primary-button" id="installUpdate" type="button" hidden>Установить и перезапустить</button></div>
                   </section>
                   <section class="settings-section"><div class="settings-section-head"><div><h3>Управление биндером</h3><p>Полный перезапуск применит обновлённые файлы и заново зарегистрирует горячие клавиши. Данные сохранятся.</p></div></div><div class="settings-actions"><button class="secondary-button" id="restartBinder">Перезапустить биндер</button></div></section>
-                  <section class="settings-section"><div class="settings-section-head"><div><h3>О приложении</h3><p>Сборка и локальная среда выполнения.</p></div></div><div class="about-grid"><div class="about-tile"><span>Версия</span><strong>3.26.0</strong></div><div class="about-tile"><span>Триггеров</span><strong id="settingsTriggerCount">0</strong></div><div class="about-tile"><span>Хранение</span><strong>Локально</strong></div><div class="about-tile"><span>WebView</span><strong>Microsoft Edge</strong></div></div></section>
+                  <section class="settings-section"><div class="settings-section-head"><div><h3>О приложении</h3><p>Сборка и локальная среда выполнения.</p></div></div><div class="about-grid"><div class="about-tile"><span>Версия</span><strong>3.27.0</strong></div><div class="about-tile"><span>Триггеров</span><strong id="settingsTriggerCount">0</strong></div><div class="about-tile"><span>Хранение</span><strong>Локально</strong></div><div class="about-tile"><span>WebView</span><strong>Microsoft Edge</strong></div></div></section>
                 </div>
               </section>
             </div>
@@ -2082,7 +2178,7 @@
       </div>
     </main>
   </div>
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status"></div>
   <div class="modal-backdrop" id="guideModal" aria-hidden="true">
     <div class="modal guide-modal" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
       <div class="modal-head">
@@ -2732,6 +2828,7 @@
 
       function openView(name) {
         if (!name || !byId(`view-${name}`)) return;
+        setNavigation(false);
         currentView = name;
         hideTunePanel();
         if (name !== 'custom' && customArrange) { customArrange = false; renderCustomBoard(); }
@@ -2742,10 +2839,8 @@
         renderTopBar();
         byId('content').scrollTop = 0;
         if (name === 'stats') requestAnimationFrame(renderChart);
-        if (name === 'triggers') requestAnimationFrame(() => byId('triggerSearch').focus());
         if (name === 'zones') loadZones(false);
-        if (name === 'items') requestAnimationFrame(() => byId('itemSearch').focus());
-        if (name === 'rules') requestAnimationFrame(() => byId('ruleSearch').focus());
+        if (VIEW_SEARCH[name]) requestAnimationFrame(() => byId('globalSearch').focus());
       }
 
       function openSettingsPane(name) {
@@ -3128,7 +3223,7 @@
         const letter = esc((item.name || '?').trim().charAt(0).toUpperCase());
         byId('guideModalThumb').classList.remove('shot');
         byId('guideModalThumb').innerHTML = item.image
-          ? `<img src="${esc(item.image)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'${letter}'}))">`
+          ? `<img src="${esc(item.image)}" alt="" data-fallback="${letter}" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:this.dataset.fallback}))">`
           : `<b>${letter}</b>`;
         byId('guideModalTitle').textContent = item.name;
         byId('guideModalSub').textContent = `Предметы Majestic · ID ${item.id}`;
@@ -3805,7 +3900,15 @@
       }
 
       function prettyText(text) { return String(text).replace(/\{rep\}/ig, '').replace(/\{enter\}/ig, ' ↵ ').replace(/\{space\}/ig, ' ␠ ').trim(); }
-      async function copyText(text, message) { try { await navigator.clipboard.writeText(String(text)); toast(message || 'Скопировано'); } catch (_) { toast('Не удалось скопировать'); } }
+      async function copyText(text, message) {
+        try {
+          if (window.BinderHost?.copy) await window.BinderHost.copy(text);
+          else await navigator.clipboard.writeText(String(text));
+          toast(message || 'Скопировано');
+        } catch (_) {
+          toast('Не удалось скопировать');
+        }
+      }
       function formatDate(value) { const d = new Date(`${value}T00:00:00`); return new Intl.DateTimeFormat('ru-RU', { day:'numeric', month:'short' }).format(d); }
 
       function smoothPath(points) {
@@ -4397,7 +4500,7 @@
         const image = tileImage(tile);
         byId('guideModalThumb').classList.toggle('shot', !!tile.shot);
         byId('guideModalThumb').innerHTML = image
-          ? `<img src="${esc(image)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'${esc((tile.n || '?').slice(0, 1).toUpperCase())}'}))">`
+          ? `<img src="${esc(image)}" alt="" data-fallback="${esc((tile.n || '?').slice(0, 1).toUpperCase())}" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:this.dataset.fallback}))">`
           : `<b>${esc((tile.n || '?').slice(0, 1).toUpperCase())}</b>`;
         byId('guideModalTitle').textContent = tile.n;
         byId('guideModalSub').textContent = tile.origin || [section.title, block.title].filter(Boolean).join(' · ');
@@ -4450,6 +4553,20 @@
         send({ cmd:'refreshData', target });
         toast('Открываю источник в фоне — это займёт до минуты');
       }));
+      function setNavigation(open) {
+        byId('sidebar').parentElement.classList.toggle('nav-open', open);
+        byId('navToggle').setAttribute('aria-expanded', String(open));
+      }
+      byId('navToggle').onclick = () => setNavigation(byId('navToggle').getAttribute('aria-expanded') !== 'true');
+      document.addEventListener('pointerdown', event => {
+        if (!event.target.closest('#sidebar, #navToggle')) setNavigation(false);
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && byId('navToggle').getAttribute('aria-expanded') === 'true') {
+          setNavigation(false);
+          byId('navToggle').focus();
+        }
+      });
       byId('titleDrag').addEventListener('pointerdown', e => { if (e.button === 0) send({ cmd:'window', action:'drag' }); });
       byId('engineToggle').onclick = () => send({ cmd:'toggleEnabled' });
       byId('weaponSearch').addEventListener('input', () => renderWeapons());
