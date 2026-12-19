@@ -141,12 +141,12 @@ async function main() {
         await page.locator('#globalSearch').fill('дрон');
         await page.locator('[data-guide="cooldowns"] [data-open-topic]').click();
         assert.match(await page.locator('#topicBody').textContent(), /30 секунд.*1 минута/);
-        const update = { version: '3.28', auto: 1, compiled: 1, state: 'available', latest: '3.29', notes: 'Тестовое обновление' };
+        const update = { version: '3.29', auto: 1, compiled: 1, state: 'available', latest: '3.30', notes: 'Тестовое обновление' };
         await page.evaluate(update => window.deliver({ type: 'state', update }), update);
         assert.equal(await page.locator('#updateModal').isVisible(), false);
         await page.keyboard.press('Escape');
         await page.locator('#updateModal').waitFor();
-        assert.match(await page.locator('#updateModalTitle').textContent(), /3.29/);
+        assert.match(await page.locator('#updateModalTitle').textContent(), /3\.30/);
         await page.locator('#updateModalLater').click();
         assert.equal(await page.locator('#updateNotice').isVisible(), true);
         await page.locator('#updateNotice').click();
@@ -154,6 +154,31 @@ async function main() {
         await page.locator('#updateModalLater').click();
         await page.evaluate(() => window.deliver({ type: 'state', update: { state: 'current' } }));
         await page.locator('#globalSearch').fill('');
+
+        const sections = page.locator('#topicBlocks');
+        const contraband = page.locator('[data-guide="contraband"] [data-open-topic]');
+        for (const [width, height] of [[860, 550], [560, 400]]) {
+            await page.setViewportSize({ width, height });
+            await contraband.click();
+            await page.locator('#topicModal[aria-hidden="false"]').waitFor();
+            const buttons = sections.getByRole('button');
+            assert.equal(await buttons.count(), 10);
+            const layout = await sections.evaluate(nav => {
+                const bounds = nav.getBoundingClientRect();
+                const tabs = Array.from(nav.querySelectorAll('button'), button => button.getBoundingClientRect());
+                return {
+                    overflow: nav.scrollWidth > nav.clientWidth,
+                    wrapped: tabs.at(-1).top > tabs[0].top,
+                    fits: tabs.every(tab => tab.left >= bounds.left && tab.right <= bounds.right &&
+                        tab.top >= bounds.top && tab.bottom <= bounds.bottom),
+                };
+            });
+            assert.deepEqual(layout, { overflow: false, wrapped: true, fits: true }, `Subsection layout at ${width}px`);
+            assert((await page.locator('#topicBody').boundingBox()).height >= 55, 'Topic content lost its reading area');
+            await buttons.last().click();
+            assert.equal(await buttons.last().getAttribute('aria-pressed'), 'true');
+            await page.keyboard.press('Escape');
+        }
         assert.deepEqual(errors, []);
 
         const themePreview = await context.newPage();

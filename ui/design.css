@@ -358,10 +358,10 @@ body.hud {
 .topic-title h2 { margin: 3px 0 0; font-size: clamp(19px, 2.5vw, 25px); line-height: 1.25; overflow-wrap: anywhere; }
 .topic-title p { margin: 4px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .topic-actions { display: flex; flex: none; gap: 6px; }
-.topic-tools { display: grid; gap: 8px; padding: 10px 21px; border-bottom: 1px solid var(--line); }
+.topic-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 21px; border-bottom: 1px solid var(--line); }
 .topic-tools .top-search { min-height: 36px; width: min(100%, 310px); }
 .topic-tools .top-search input { width: 100%; border: 0; background: transparent; }
-.topic-blocks { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding: 2px 2px 4px; }
+.topic-blocks { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 4px; }
 .topic-blocks button, .topic-entries button {
   border: 1px solid transparent;
   border-radius: 8px;
@@ -370,7 +370,10 @@ body.hud {
   font: 550 12px/1.4 var(--font-ui);
   cursor: pointer;
 }
-.topic-blocks button { flex: none; padding: 6px 9px; border-color: var(--line); }
+.topic-blocks button {
+  max-width: 100%; padding: 6px 9px; border-color: var(--line);
+  overflow-wrap: anywhere; white-space: normal; text-align: left;
+}
 .topic-blocks button[aria-pressed=true], .topic-entries button[aria-pressed=true] {
   background: color-mix(in srgb, var(--paper), var(--accent) 18%);
   border-color: color-mix(in srgb, var(--accent), var(--line) 32%);
