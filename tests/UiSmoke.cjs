@@ -42,10 +42,11 @@ async function main() {
     let browser;
     try {
         browser = await chromium.launch({ channel: 'msedge' });
-        const page = await browser.newPage({ viewport: { width: 1220, height: 790 }, reducedMotion: 'reduce' });
+        const context = await browser.newContext({ viewport: { width: 1220, height: 790 }, reducedMotion: 'reduce' });
+        const page = await context.newPage();
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
-        await page.route(url => url.origin !== origin, route => route.fulfill({ status: 204, body: '' }));
+        await context.route(url => url.origin !== origin, route => route.fulfill({ status: 204, body: '' }));
         await page.addInitScript(() => {
             window.BinderHost = {
                 send() {},
@@ -114,6 +115,18 @@ async function main() {
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('#itemGrid .item-open-button').first().evaluate(button => button === document.activeElement), true);
         assert.deepEqual(errors, []);
+
+        const themePreview = await context.newPage();
+        await themePreview.goto(`${origin}/ui/overlay.html`);
+        await page.evaluate(() => window.deliver({ type: 'navigate', view: 'settings' }));
+        await page.locator('[data-settings-tab="appearance"]').click();
+        await page.locator('[data-theme-preset="black"]').click();
+        assert.equal(await page.locator('[data-theme-preset="black"]').getAttribute('aria-pressed'), 'true');
+        assert.equal(await page.locator('.content').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(0, 0, 0)');
+        await themePreview.waitForFunction(() => getComputedStyle(document.querySelector('.palette')).backgroundColor === 'rgb(0, 0, 0)');
+        await themePreview.close();
+        await page.reload();
+        assert.equal(await page.locator('.content').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(0, 0, 0)');
 
         await page.goto(`${origin}/ui/overlay.html`);
         for (const [width, height] of [[760, 500], [620, 410], [500, 340], [350, 280]]) {

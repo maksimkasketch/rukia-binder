@@ -2058,6 +2058,7 @@
                     <div class="settings-section-head"><div><h3>Палитра</h3><p>Готовые гаммы интерфейса. Раскладка и шрифты у всех одинаковые.</p></div></div>
                     <div class="preset-grid hud-presets" id="themePresets">
                       <button class="theme-preset" data-theme-preset="moon"><span class="preset-swatch"><i style="background:#191f33"></i><i style="background:#c0b2ff"></i><i style="background:#83e7c2"></i></span><b>Лунный свет</b><small>Палитра по умолчанию</small></button>
+                      <button class="theme-preset" data-theme-preset="black"><span class="preset-swatch"><i style="background:#101010"></i><i style="background:#e0e0e0"></i><i style="background:#8ce4ba"></i></span><b>Чёрная</b><small>Чёрный фон, серые панели</small></button>
                       <button class="theme-preset" data-theme-preset="ember"><span class="preset-swatch"><i style="background:#1c1512"></i><i style="background:#ff7a2f"></i><i style="background:#ffc15c"></i></span><b>Закат</b><small>Тёплая палитра</small></button>
                       <button class="theme-preset" data-theme-preset="acid"><span class="preset-swatch"><i style="background:#151517"></i><i style="background:#d7ff3a"></i><i style="background:#d7ff3a"></i></span><b>Кислота</b><small>Резкий и контрастный</small></button>
                       <button class="theme-preset" data-theme-preset="vice"><span class="preset-swatch"><i style="background:#191327"></i><i style="background:#ff4fa3"></i><i style="background:#42e2ff"></i></span><b>Неон</b><small>Ночная GTA</small></button>
@@ -2273,6 +2274,7 @@
       ];
       const HUD_PALETTES = {
         moon:   { name:'Лунный свет', colors:{ bg:'#111525', sidebar:'#101322', panel:'#111525', 'surface-2':'#252d46', line:'#36405b', paper:'#191f33', ink:'#f0f2ff', text:'#f0f2ff', muted:'#aab3cc', accent:'#c0b2ff', green:'#83e7c2', blue:'#a2c9ff', 'brand-gold':'#9ee4d7' } },
+        black:  { name:'Чёрная', colors:{ bg:'#000000', sidebar:'#080808', panel:'#000000', 'surface-2':'#202020', line:'#383838', paper:'#101010', ink:'#f5f5f5', text:'#f5f5f5', muted:'#b4b4b4', accent:'#e0e0e0', green:'#8ce4ba', blue:'#a7c9f0', 'brand-gold':'#d0d0d0' } },
         ember:  { name:'Закат',  colors:{ bg:'#120d0b', sidebar:'#0e0a08', panel:'#120d0b', 'surface-2':'#251b16', line:'#382a22', paper:'#1c1512', ink:'#f4eae3', text:'#f4eae3', muted:'#b09d90', accent:'#ff7a2f', green:'#8bd17c', blue:'#7fb2ff', 'brand-gold':'#ffc15c' } },
         acid:   { name:'Кислота', colors:{ bg:'#0b0b0c', sidebar:'#080809', panel:'#0b0b0c', 'surface-2':'#1a1a1d', line:'#2a2a2e', paper:'#151517', ink:'#ededed', text:'#ededed', muted:'#9a9aa2', accent:'#d7ff3a', green:'#7ee08a', blue:'#7fb2ff', 'brand-gold':'#d7ff3a' } },
         vice:   { name:'Неон',   colors:{ bg:'#0f0b18', sidebar:'#0b0812', panel:'#0f0b18', 'surface-2':'#221a35', line:'#352a4f', paper:'#191327', ink:'#f1ecfa', text:'#f1ecfa', muted:'#a79cc2', accent:'#ff4fa3', green:'#7ee0b0', blue:'#42e2ff', 'brand-gold':'#42e2ff' } },
