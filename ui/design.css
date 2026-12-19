@@ -34,6 +34,7 @@ body.hud {
 .side-child span { white-space: normal; }
 .side-child.active { background: var(--surface-2); }
 .side-child::before { display: none; }
+.sidebar-settings { flex: none; padding: 5px 12px; }
 .sidebar-status { display: block; min-height: auto; padding: 12px 16px 14px; border-color: var(--line); background: transparent; }
 .sidebar-engine { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
@@ -134,6 +135,7 @@ body.hud {
 }
 .dashboard-column { display: grid; min-width: 0; gap: 16px; }
 .hud-report {
+  grid-area: auto;
   display: grid;
   align-self: stretch;
   min-height: 0;
@@ -324,6 +326,7 @@ body.hud {
   .nav-close { display: grid; place-items: center; flex: none; margin-left: auto; font-size: 20px; }
   .sidebar { display: none; position: absolute; z-index: 20; inset: 0 auto 0 0; width: min(244px, 86vw); box-shadow: 12px 0 45px rgb(3 5 12 / 45%); }
   .shell.nav-open .sidebar { display: flex; }
+  .sidebar-inner { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
   .shell.nav-open .nav-scrim { position: absolute; display: block; z-index: 19; inset: 0; border: 0; padding: 0; background: rgb(4 6 13 / 58%); }
   .settings-section { padding: 14px; }
 }

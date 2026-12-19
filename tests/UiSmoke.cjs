@@ -70,6 +70,11 @@ async function main() {
                     await page.locator(`[data-view="${name}"]`).click();
                 }
                 await checkView(page, name);
+                if (name === 'home' && width > 1100) {
+                    const report = await page.locator('.hud-report').boundingBox();
+                    const journal = await page.locator('.hud-log').boundingBox();
+                    assert(report.width >= 400 && Math.abs(report.width - journal.width) < 1 && report.y < journal.y, 'Dashboard column is misaligned');
+                }
                 if (name === 'settings') {
                     for (const pane of panes) {
                         await page.locator(`[data-settings-tab="${pane}"]`).click();
