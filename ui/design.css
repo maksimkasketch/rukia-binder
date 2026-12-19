@@ -61,6 +61,7 @@ body.hud {
 .top-actions { display: contents; }
 .top-tools, .top-proxy, .window-controls { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .top-tools { flex-wrap: wrap; }
+.top-pill.update-notice { border-color: var(--accent); color: var(--accent); white-space: nowrap; }
 .top-proxy { flex-wrap: wrap; }
 .top-tools:empty, .top-proxy:empty, .top-search:has(input:disabled) { display: none; }
 .top-tools:not(:has(.top-pill:not([hidden]), .top-search:not(:has(input:disabled)))) { display: none; }

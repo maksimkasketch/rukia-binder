@@ -1718,6 +1718,7 @@
         <div class="top-actions">
           <div class="top-tools">
           <div class="top-proxy" id="topProxy"></div>
+          <button type="button" class="top-pill update-notice" id="updateNotice" hidden></button>
           <button class="top-pill" id="topSort" hidden>Сортировать</button>
           <button class="top-pill" id="topFilter" hidden>
             <span>Фильтр</span>
@@ -2170,7 +2171,7 @@
                     <div class="settings-actions"><button class="secondary-button" id="tuneHide" type="button">Скрыть панель</button><button class="primary-button" id="tuneSave">Сохранить настройки</button></div>
                   </section>
                   <section class="settings-section" id="updateSection">
-                    <div class="settings-section-head"><div><h3>Обновления</h3><p>Когда выходит новая версия, биндер сам предложит её установить. Настройки, триггеры и статистика при обновлении сохраняются.</p></div><span class="section-meta" id="updateVersion">Версия 3.28</span></div>
+                    <div class="settings-section-head"><div><h3>Обновления</h3><p>При включённой проверке биндер ищет обновления при запуске и каждые 5 минут. Установка начинается после подтверждения.</p></div><span class="section-meta" id="updateVersion">Версия 3.28</span></div>
                     <div class="custom-enable-row custom-option-row" style="margin-top:13px"><div><b>Проверять автоматически</b><span>При запуске и раз в 3 часа. Если вышла новая версия, биндер покажет окно с предложением обновиться — сам без вашего согласия ничего не устанавливает.</span></div><button class="toggle" id="updateAutoToggle" aria-label="Проверять обновления при запуске" aria-pressed="true"></button></div>
                     <div class="field-hint" id="updateStatus" style="margin-top:12px"></div>
                     <pre id="updateNotes" hidden style="white-space:pre-wrap;margin:10px 0 0;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-family:inherit;font-size:12.5px !important;line-height:1.5;max-height:220px;overflow:auto"></pre>
@@ -2355,6 +2356,7 @@
         document.querySelector('.shell').inert = false;
         const invoker = dialogInvokers.get(dialog);
         (invoker?.getClientRects().length ? invoker : byId('pageHeading')).focus({ preventScroll:true });
+        if (dialog.id !== 'updateModal') queueMicrotask(() => renderUpdateModal(state.update || {}));
       }
       document.addEventListener('keydown', event => {
         if (event.key !== 'Tab') return;
@@ -3678,6 +3680,9 @@
         byId('updateAutoToggle').classList.toggle('on', updateAuto);
         byId('updateAutoToggle').setAttribute('aria-pressed', String(updateAuto));
         const busy = up.state === 'checking' || up.state === 'downloading' || up.state === 'restarting';
+        const notice = byId('updateNotice');
+        notice.hidden = !up.latest || up.state !== 'available';
+        notice.textContent = notice.hidden ? '' : `Обновление ${up.latest}`;
         byId('checkUpdate').disabled = busy || Number(up.compiled) !== 1;
         byId('installUpdate').hidden = up.state !== 'available';
         byId('installUpdate').disabled = busy;
@@ -4823,6 +4828,10 @@
         send({ cmd:'setUpdateSettings', auto:updateAuto ? 1 : 0 });
       };
       byId('checkUpdate').onclick = () => { updateNotified = ''; send({ cmd:'checkUpdate' }); };
+      byId('updateNotice').onclick = () => {
+        updateNotified = '';
+        renderUpdateModal(state.update || {});
+      };
       byId('installUpdate').onclick = () => send({ cmd:'installUpdate' });
       byId('updateModalInstall').onclick = () => send({ cmd:'installUpdate' });
       byId('updateModalLater').onclick = closeUpdateModal;

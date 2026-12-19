@@ -2159,6 +2159,7 @@ global G_UpdateNotes := ""
 global G_UpdateUrl := ""
 global G_UpdateSha := ""
 global G_UpdateSize := 0
+global G_UpdatePoll := {last: 0, notBefore: 0, failures: 0, etag: "", cached: 0}
 global G_ScrapeGui := 0
 global G_ScrapeCtrl := 0
 global G_ScrapeCore := 0
@@ -2211,6 +2212,7 @@ RegisterTuneHotkey(kind, TuneDefaultHotkey(kind))
 }
 CleanupUpdateLeftovers()
 StartupUpdateCheck()
+OnMessage(0x218, OnUpdatePowerBroadcast)
 StartupWeaponsFetch()
 OnExit(OnBinderExit)
 }
@@ -2434,6 +2436,8 @@ DllCall("ShowWindow", "ptr", G_Gui.Hwnd, "int", 9)
 else
 G_Gui.Show()
 WinActivate("ahk_id " G_Gui.Hwnd)
+if !G_UpdatePoll.last || UpdateClock() - G_UpdatePoll.last >= 60000
+ScheduleUpdateCheck(250)
 }
 HideTopResizeBorder(wParam, lParam, msg, hwnd) {
 global G_Gui
@@ -3303,20 +3307,23 @@ try FileDelete(A_ScriptFullPath ".old")
 try FileDelete(A_ScriptFullPath ".download")
 }
 StartupUpdateCheck() {
-global G_UpdateAuto, G_UpdateRepo
-static periodic := () => CheckForUpdate(true)
-if G_UpdateAuto && G_UpdateRepo != "" && A_IsCompiled {
-SetTimer(periodic, -8000)
-SetTimer(PeriodicUpdateCheck, 3 * 60 * 60 * 1000)
-} else {
-SetTimer(periodic, 0)
-SetTimer(PeriodicUpdateCheck, 0)
+    SetTimer(PeriodicUpdateCheck, 0)
+    ScheduleUpdateCheck(550)
 }
+UpdateClock() => DllCall("GetTickCount64", "uint64")
+ScheduleUpdateCheck(delay) {
+    if G_UpdateAuto && A_IsCompiled {
+        delay := Max(1, delay, G_UpdatePoll.notBefore - UpdateClock())
+        SetTimer(PeriodicUpdateCheck, -Min(delay, 2147483647))
+    }
 }
 PeriodicUpdateCheck() {
-global G_UpdateState
-if G_UpdateState != "available"
-CheckForUpdate(true)
+    if G_UpdateAuto
+        CheckForUpdate(true)
+}
+OnUpdatePowerBroadcast(event, *) {
+    if event = 0x12 ; PBT_APMRESUMEAUTOMATIC
+        ScheduleUpdateCheck(1000)
 }
 NotifyUpdateAvailable(version) {
 global G_Gui
@@ -3324,20 +3331,19 @@ static notified := ""
 if notified = version
 return
 notified := version
-if !(G_Gui && DllCall("IsWindowVisible", "ptr", G_Gui.Hwnd))
+if !(G_Gui && DllCall("IsWindowVisible", "ptr", G_Gui.Hwnd)) || DllCall("IsIconic", "ptr", G_Gui.Hwnd)
 try TrayTip("Откройте биндер (F8), чтобы установить", "Вышла версия " version, "Iconi Mute")
 }
-HttpGetText(url, &status) {
-    req := GitHubRequest(url, "application/vnd.github+json", 20000)
-    status := req.Status
-    return req.ResponseText
-}
-GitHubRequest(url, accept, timeoutMs) {
+GitHubRequest(url, accept, timeoutMs, headers := 0) {
     req := ComObject("WinHttp.WinHttpRequest.5.1")
     req.Open("GET", url, true)
     req.SetTimeouts(5000, 5000, 10000, 15000)
     req.SetRequestHeader("User-Agent", "RukiaBinder-Updater")
     req.SetRequestHeader("Accept", accept)
+    if headers {
+        for name, value in headers
+            req.SetRequestHeader(name, value)
+    }
     req.Option[12] := false ; Keep HTTPS on redirect.
     req.Send()
     deadline := A_TickCount + timeoutMs
@@ -3368,67 +3374,142 @@ ReleaseAsset(release, repo, tag) {
     }
     return 0
 }
+FindNewestRelease(releases) {
+    if !(releases is Array)
+        throw Error("Unexpected GitHub response")
+    newest := 0
+    for release in releases {
+        if !(release is Map) || release.Get("draft", false) || release.Get("prerelease", false)
+            continue
+        tag := release.Get("tag_name", "")
+        if !RegExMatch(tag, "i)^v?(\d+(?:\.\d+){1,3})$", &match)
+            continue
+        if !newest || VerCompare(match[1], newest.version) > 0
+            newest := { tag: tag, version: match[1], release: release }
+    }
+    return newest
+}
+UpdateCandidate(releases, repo, appVersion) {
+    newest := FindNewestRelease(releases)
+    if !newest
+        return {state: "waiting", message: "GitHub пока не показывает опубликованных версий"}
+    if VerCompare(newest.version, appVersion) <= 0
+        return {state: "current", version: newest.version, message: "У вас последняя версия"}
+    asset := ReleaseAsset(newest.release, repo, newest.tag)
+    if !asset
+        return {state: "waiting", message: "Версия " newest.version " опубликована. Жду EXE и контрольную сумму GitHub"}
+    return {state: "available", version: newest.version, message: "Доступна версия " newest.version,
+        asset: asset, notes: newest.release.Get("body", "")}
+}
+UpdateHeader(req, name) {
+    try return req.GetResponseHeader(name)
+    return ""
+}
+UpdateRetryDelay(failures, status := 0) {
+    first := status = 403 || status = 429 ? 60000 : 15000
+    return Min(300000, first * (2 ** Min(5, Max(0, failures - 1))))
+}
+UpdateServerDelay(retryAfter, remaining, reset, pollInterval, epoch) {
+    seconds := Max(0, NumberOr(retryAfter, 0), NumberOr(pollInterval, 0))
+    if remaining != "" && remaining = "0"
+        seconds := Max(seconds, NumberOr(reset, 0) - epoch + 1)
+    return Round(seconds * 1000)
+}
+UseUpdateCandidate(result) {
+    global G_UpdateLatest, G_UpdateNotes, G_UpdateUrl, G_UpdateSha, G_UpdateSize
+    G_UpdateLatest := result.version
+    if result.state = "available" {
+        G_UpdateUrl := result.asset.url
+        G_UpdateSha := result.asset.sha
+        G_UpdateSize := result.asset.size
+        G_UpdateNotes := result.notes
+    } else {
+        G_UpdateNotes := G_UpdateUrl := G_UpdateSha := ""
+        G_UpdateSize := 0
+    }
+    SetUpdateStatus(result.state, result.message)
+    if result.state = "available"
+        NotifyUpdateAvailable(result.version)
+}
+UpdateCheckFailed(silent, message) {
+    ; A transient failure must not discard an already verified download.
+    if G_UpdateUrl != "" {
+        SetUpdateStatus("available", silent ? "Доступна версия " G_UpdateLatest : message)
+    } else {
+        SetUpdateStatus(silent ? "idle" : "error", silent ? "" : message)
+    }
+}
 CheckForUpdate(silent := false) {
-global G_UpdateRepo, G_AppVersion, G_UpdateLatest, G_UpdateNotes, G_UpdateUrl, G_UpdateSha, G_UpdateSize, G_UpdateState
-if G_UpdateState = "checking" || G_UpdateState = "downloading" || G_UpdateState = "restarting"
-return
-if !A_IsCompiled {
-SetUpdateStatus("error", "Обновление работает только в собранном exe")
-return
-}
-if G_UpdateRepo = "" {
-SetUpdateStatus("error", "Укажите репозиторий GitHub")
-return
-}
-G_UpdateLatest := G_UpdateNotes := G_UpdateUrl := G_UpdateSha := ""
-G_UpdateSize := 0
-SetUpdateStatus("checking", "Проверяю…")
-try {
-raw := HttpGetText("https://api.github.com/repos/" G_UpdateRepo "/releases/latest", &status)
-} catch as err {
-SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "Нет связи с GitHub")
-return
-}
-if status = 404 {
-SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "Релизов не найдено: проверьте название репозитория и что он публичный")
-return
-}
-if status = 403 || status = 429 {
-SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "GitHub временно ограничил проверки с вашего IP. Попробуйте через час")
-return
-}
-if status != 200 {
-SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "GitHub ответил с кодом " status ". Попробуйте позже")
-return
-}
-try release := JSON.parse(raw)
-catch {
-SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "GitHub вернул некорректные данные о релизе")
-return
-}
-tag := release is Map ? release.Get("tag_name", "") : ""
-if !RegExMatch(tag, "i)^v?(\d+(?:\.\d+){1,3})$", &version) || release.Get("draft", false) || release.Get("prerelease", false) {
-SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "У релиза нет корректного номера версии")
-return
-}
-latest := version[1]
-G_UpdateLatest := latest
-if VerCompare(latest, G_AppVersion) <= 0 {
-G_UpdateNotes := ""
-SetUpdateStatus("current", "У вас последняя версия")
-return
-}
-asset := ReleaseAsset(release, G_UpdateRepo, tag)
-if !asset {
-SetUpdateStatus(silent ? "idle" : "error", silent ? "" : "В релизе " tag " нет EXE с контрольной суммой GitHub")
-return
-}
-G_UpdateUrl := asset.url
-G_UpdateSha := asset.sha
-G_UpdateSize := asset.size
-G_UpdateNotes := release.Get("body", "")
-SetUpdateStatus("available", "Доступна версия " latest)
-NotifyUpdateAvailable(latest)
+    if !A_IsCompiled {
+        if !silent
+            SetUpdateStatus("error", "Обновление работает только в собранном EXE")
+        return
+    }
+    if G_UpdateState = "checking" || G_UpdateState = "downloading" || G_UpdateState = "restarting" {
+        if silent
+            ScheduleUpdateCheck(30000)
+        return
+    }
+    if UpdateClock() < G_UpdatePoll.notBefore {
+        if !silent
+            UpdateCheckFailed(false, "GitHub ограничил частоту проверок. Повторите позже.")
+        ScheduleUpdateCheck(1)
+        return
+    }
+    SetTimer(PeriodicUpdateCheck, 0)
+    G_UpdatePoll.last := UpdateClock()
+    SetUpdateStatus("checking", "Проверяю…")
+    status := 0
+    delay := 300000
+    try {
+        headers := Map("Cache-Control", "no-cache")
+        if G_UpdatePoll.etag != ""
+            headers["If-None-Match"] := G_UpdatePoll.etag
+        url := "https://api.github.com/repos/" G_UpdateRepo "/releases?per_page=20"
+        req := GitHubRequest(url, "application/vnd.github+json", 16000, headers)
+        status := req.Status
+        epoch := DateDiff(A_NowUTC, "19700101000000", "Seconds")
+        serverDelay := UpdateServerDelay(UpdateHeader(req, "Retry-After"), UpdateHeader(req, "X-RateLimit-Remaining"),
+            UpdateHeader(req, "X-RateLimit-Reset"), UpdateHeader(req, "X-Poll-Interval"), epoch)
+        if serverDelay > 0
+            G_UpdatePoll.notBefore := UpdateClock() + serverDelay
+        if status = 304 && G_UpdatePoll.cached {
+            UseUpdateCandidate(G_UpdatePoll.cached)
+            G_UpdatePoll.failures := 0
+            return
+        }
+        if status != 200
+            throw Error("GitHub вернул ошибку HTTP " status)
+        result := UpdateCandidate(JSON.parse(req.ResponseText), G_UpdateRepo, G_AppVersion)
+        if result.state = "waiting" {
+            ; GitHub may expose the release before the EXE or its digest is available.
+            G_UpdatePoll.etag := ""
+            G_UpdatePoll.cached := 0
+            delay := Max(30000, UpdateRetryDelay(++G_UpdatePoll.failures))
+            if silent && G_UpdateUrl = ""
+                SetUpdateStatus("idle", result.message)
+            else
+                UpdateCheckFailed(silent, result.message)
+            return
+        }
+        G_UpdatePoll.etag := UpdateHeader(req, "ETag")
+        G_UpdatePoll.cached := result
+        G_UpdatePoll.failures := 0
+        UseUpdateCandidate(result)
+    } catch {
+        delay := UpdateRetryDelay(++G_UpdatePoll.failures, status)
+        if status = 403 || status = 429 {
+            G_UpdatePoll.notBefore := Max(G_UpdatePoll.notBefore, UpdateClock() + delay)
+            message := "GitHub ограничил частоту проверок. Повторите позже."
+        } else if status = 404 {
+            message := "GitHub не нашёл опубликованные релизы в репозитории."
+        } else {
+            message := status ? "GitHub не вернул данные обновления. Попробуйте позже." : "Нет связи с GitHub."
+        }
+        UpdateCheckFailed(silent, message)
+    } finally {
+        ScheduleUpdateCheck(Round(delay))
+    }
 }
 InstallUpdate() {
     if G_UpdateState != "available" || G_UpdateUrl = "" || G_UpdateSha = ""

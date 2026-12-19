@@ -15,6 +15,18 @@ try {
     Assert(!ReleaseAsset(release, repo, tag), "Missing digest")
     release["assets"][1]["digest"] := "sha256:" digest
     Assert(!ReleaseAsset(release, repo, "v3.28"), "URL must match the release tag")
+    release28 := Map("tag_name", "v3.28", "assets", [Map("name", "RukiaBinder.exe", "state", "uploaded", "size", 4934656,
+        "browser_download_url", "https://github.com/" repo "/releases/download/v3.28/RukiaBinder.exe", "digest", "sha256:" digest)])
+    feed := [Map("tag_name", "v4.0", "prerelease", true), release, Map("tag_name", "v5.0", "draft", true), release28]
+    candidate := UpdateCandidate(feed, repo, "3.27")
+    Assert(candidate.state = "available" && candidate.version = "3.28", "Select the highest published stable version")
+    Assert(UpdateCandidate(feed, repo, "3.28").state = "current", "Do not offer an installed release")
+    release28["assets"][1]["digest"] := ""
+    Assert(UpdateCandidate(feed, repo, "3.27").state = "waiting", "Wait for the digest of the new release")
+    Assert(UpdateRetryDelay(1) = 15000 && UpdateRetryDelay(2) = 30000 && UpdateRetryDelay(8) = 300000, "Back off after network failure")
+    Assert(UpdateRetryDelay(1, 429) = 60000, "Slow down after GitHub rate limiting")
+    Assert(UpdateServerDelay("18", "0", "1200", "", 1000) = 201000, "Respect GitHub rate-limit reset")
+    Assert(UpdateServerDelay("18", "12", "1200", "25", 1000) = 25000, "Respect the longest server delay")
     release["assets"][1]["browser_download_url"] := "http://example.test/RukiaBinder.exe"
     Assert(!ReleaseAsset(release, repo, tag), "Unexpected download origin")
 
