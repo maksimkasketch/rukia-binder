@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Rukia Binder — быстрое меню</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg:#101010; --panel:#151515; --panel-2:#1b1b1b; --line:#2b2b2b;
+      --text:#f3f3f3; --muted:#858585; --soft:#bcbcbc; --accent:#7d5d62; --accent-soft:#3b2d30;
+    }
+    * { box-sizing:border-box; }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; background:transparent; }
+    body { padding:1px; color:var(--text); font:12px/1.35 Inter, "Segoe UI", Arial, sans-serif; user-select:none; }
+    button, input { font:inherit; }
+    .palette {
+      display:grid; grid-template-rows:auto auto auto minmax(0,1fr) auto; width:100%; height:100%;
+      overflow:hidden; border:1px solid #343434; border-radius:9px; background:var(--bg);
+      box-shadow:0 18px 60px rgba(0,0,0,.52);
+    }
+    .titlebar { display:flex; align-items:center; gap:10px; min-height:34px; padding:0 10px; border-bottom:1px solid var(--line); cursor:move; }
+    .brand { color:#9d9d9d; font-size:9px; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
+    .titlebar-spacer { flex:1; }
+    .hotkey { padding:3px 7px; border:1px solid var(--line); border-radius:5px; color:var(--muted); font:700 9px ui-monospace,Consolas,monospace; }
+    .icon-button { width:25px; height:25px; display:grid; place-items:center; padding:0; border:0; border-radius:5px; background:transparent; color:#777; cursor:pointer; }
+    .icon-button:hover { background:#242424; color:#fff; }
+    .icon-button svg { width:14px; height:14px; }
+    .search-wrap { position:relative; border-bottom:1px solid var(--line); }
+    .search-icon { position:absolute; left:14px; top:50%; width:14px; height:14px; color:#a16c76; transform:translateY(-50%); pointer-events:none; }
+    #search { width:100%; height:43px; padding:0 42px 0 38px; border:0; outline:0; background:#121212; color:var(--text); font-size:12px; }
+    #search::placeholder { color:#666; }
+    .clear { position:absolute; right:10px; top:9px; display:none; }
+    .clear.show { display:grid; }
+    .rule-filters { display:flex; flex-wrap:wrap; gap:4px; padding:6px 10px; border-bottom:1px solid var(--line); background:#111; }
+    .rule-filter { min-height:21px; padding:2px 7px; border:1px solid #292929; border-radius:5px; background:#151515; color:#858585; cursor:pointer; font-size:8px; font-weight:750; white-space:nowrap; }
+    .rule-filter:hover { border-color:#4b3a3d; color:#d5d5d5; }
+    .rule-filter.active { border-color:#6a4f54; background:var(--accent-soft); color:#fff; }
+    .rule-filter.favorite { color:#b89b67; }
+    .rule-filter.favorite.active { color:#f1d69e; }
+    .body { min-height:0; overflow-x:hidden; overflow-y:scroll; overscroll-behavior:contain; touch-action:pan-y; padding:10px; scrollbar-width:thin; scrollbar-color:#3b3b3b transparent; }
+    .section + .section { margin-top:13px; }
+    .section-title { margin:0 0 7px; color:#737373; font-size:8px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
+    .quick-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+    .quick {
+      min-width:0; height:36px; padding:0 10px; overflow:hidden; border:1px solid var(--line); border-radius:7px;
+      background:#121212; color:#d8d8d8; cursor:pointer; font-size:10px; font-weight:700; text-align:left; text-overflow:ellipsis; white-space:nowrap;
+    }
+    .quick:hover, .quick.selected { border-color:#5b4549; background:var(--accent-soft); color:#fff; }
+    .action-list, .result-list { display:grid; gap:2px; }
+    .entry {
+      display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; width:100%; min-height:38px;
+      padding:6px 9px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--text); cursor:pointer; text-align:left;
+    }
+    .entry:hover, .entry.selected { border-color:var(--line); background:var(--panel-2); }
+    .entry-copy { min-width:0; }
+    .entry b { display:block; overflow:hidden; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+    .entry small { display:block; margin-top:2px; overflow:hidden; color:var(--muted); font-size:8.5px; text-overflow:ellipsis; white-space:nowrap; }
+    .rule-entry { align-items:start; padding-block:8px; }
+    .rule-entry .entry-copy b { overflow:visible; line-height:1.45; text-overflow:clip; white-space:normal; }
+    .rule-entry .entry-copy small { overflow:visible; margin-top:4px; line-height:1.4; text-overflow:clip; white-space:normal; }
+    .rule-entry .entry-side { align-self:start; padding-top:1px; }
+    .entry code { color:#aa7780; font:700 10px ui-monospace,Consolas,monospace; white-space:nowrap; }
+    .entry-side { display:flex; align-items:center; gap:7px; }
+    .entry-tag { padding:2px 5px; border:1px solid var(--line); border-radius:4px; color:#777; font-size:8px; white-space:nowrap; }
+    .copy-rule { width:24px; height:24px; display:grid; place-items:center; flex:0 0 auto; margin-left:2px; border:1px solid var(--line); border-radius:5px; background:#171717; color:#8d8d8d; cursor:pointer; }
+    .copy-rule:hover { border-color:#5b4549; background:var(--accent-soft); color:#fff; }
+    .copy-rule.copied { border-color:#42604d; background:#1c3023; color:#8dc39d; }
+    .copy-rule svg { width:13px; height:13px; }
+    .empty { padding:28px 12px; color:#777; font-size:10px; line-height:1.6; text-align:center; }
+    .footer { display:flex; align-items:center; gap:14px; min-height:25px; padding:0 10px; border-top:1px solid var(--line); color:#656565; font-size:8px; }
+    .footer span { white-space:nowrap; }
+    .engine-state { margin-left:auto; color:#898989; }
+    .engine-state::before { content:""; display:inline-block; width:5px; height:5px; margin-right:5px; border-radius:50%; background:#777; vertical-align:1px; }
+    .engine-state.on::before { background:#70a886; box-shadow:0 0 8px rgba(112,168,134,.5); }
+    @media (max-width:540px) {
+      .quick-grid { gap:5px; }
+      .quick { padding-inline:7px; font-size:9px; }
+      .body { padding:8px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="palette">
+    <header class="titlebar" id="dragHandle">
+      <span class="brand">Быстрое меню</span>
+      <span class="titlebar-spacer"></span>
+      <kbd class="hotkey" id="hotkey">F7</kbd>
+      <button class="icon-button" id="settings" aria-label="Настройки" title="Настройки">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.1A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.1A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.1A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.13.38.34.73.6 1 .3.27.68.4 1.1.4h.1v4h-.1a1.7 1.7 0 0 0-1.7.6Z"/></svg>
+      </button>
+      <button class="icon-button" id="close" aria-label="Закрыть" title="Закрыть">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <input id="search" autocomplete="off" spellcheck="false" placeholder="Поиск по триггерам, правилам и действиям…">
+      <button class="icon-button clear" id="clear" aria-label="Очистить поиск">×</button>
+    </div>
+    <div class="rule-filters" id="ruleFilters" aria-label="Фильтр разделов правил"></div>
+    <section class="body" id="body">
+      <div id="start">
+        <section class="section">
+          <h2 class="section-title">Быстрые разделы</h2>
+          <div class="quick-grid" id="quickGrid"></div>
+        </section>
+        <section class="section">
+          <h2 class="section-title">Действия</h2>
+          <div class="action-list" id="actionList"></div>
+        </section>
+      </div>
+      <div class="result-list" id="results" hidden></div>
+    </section>
+    <footer class="footer"><span>↑↓ навигация</span><span>Enter — выбрать</span><span>Esc — закрыть</span><span class="engine-state on" id="engineState">Триггеры включены</span></footer>
+  </main>
+  <script>
+    const send = payload => { if (window.BinderHost) window.BinderHost.send(payload); };
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+    const lower = value => String(value ?? '').toLocaleLowerCase('ru-RU');
+    const pretty = value => String(value ?? '').replace(/\{(?:rep|enter|space)\}/ig, ' ').replace(/\s+/g, ' ').trim();
+    const sections = [
+      { label:'Главная', view:'home', hint:'Статистика и быстрые действия' },
+      { label:'Триггеры', view:'triggers', hint:'Список и редактор фраз' },
+      { label:'Наказания', cmd:'openPunishments', hint:'Массовая выдача' },
+      { label:'Информация', view:'info', hint:'База знаний Majestic' },
+      { label:'Правила', view:'rules', hint:'Правила сервера' },
+      { label:'Настройки', view:'settings', query:'__overlay__', hint:'Профиль и горячие клавиши' }
+    ];
+    const PUNISH_ALIASES = [
+      ['деморган', 'demorgan'], ['деморган', 'ajail'], ['мут', 'mute'], ['варн', 'warn'],
+      ['бан', 'ban'], ['перманентный бан', 'permban'], ['оружейный бан', 'gunban']
+    ];
+    const RULE_FILTERS = [
+      { key:'all', label:'Все', title:'Все правила и триггеры' },
+      { key:'favorites', label:'★ Избранное', title:'Только избранные темы правил', favorite:true },
+      { key:'pgo', label:'ПГО', title:'Правила государственных организаций', docs:['8672'] },
+      { key:'opp', label:'ОПП', title:'Основные правила проекта', docs:['8036'] },
+      { key:'pko', label:'ПКО', title:'Правила криминальных организаций', docs:['3977'] },
+      { key:'opso', label:'ОПСО', title:'Общие правила семейных организаций', docs:['1061331'] },
+      { key:'shops', label:'Цеха/дилеры', title:'Правила захвата цехов / дилеров', docs:['1823529'] },
+      { key:'fz', label:'ФЗ', title:'Правила Форта-Занкудо', docs:['8115'] },
+      { key:'poip', label:'ПОИП', title:'Правила ограблений и похищений', docs:['8254'] },
+      { key:'pdlf', label:'ПДЛФ', title:'Правила для лидеров фракций', docs:['8048'] },
+      { key:'piz', label:'ПИЗ', title:'Правила игровых зон', docs:['8084'] },
+      { key:'island', label:'Остров', title:'Правила острова Кайо-Перико', docs:['645651'] },
+      { key:'banks', label:'ПО Банки', title:'Правила ограбления банков', docs:['299735'] },
+      { key:'business', label:'ПО Бизнесы', title:'Правила ограбления бизнесов', docs:['8050'] },
+      { key:'ppp', label:'ППП', title:'Правила перехвата поставок', docs:['123972'] },
+      { key:'raids', label:'Рейды', title:'Правила рейдов', docs:['8833'] }
+    ];
+    let state = { enabled:1, gender:'male', triggerCount:0, overlay:{hotkey:'F7'}, triggers:[] };
+    let activeRuleFilter = 'all';
+    try {
+      const savedFilter = localStorage.getItem('rukia.overlayRuleFilter.v1');
+      if (RULE_FILTERS.some(item => item.key === savedFilter)) activeRuleFilter = savedFilter;
+    } catch (_) {}
+    let ruleEntries = [], resultEntries = [], selected = 0;
+
+    function actions() {
+      return [
+        { label:state.enabled ? 'Выключить триггеры' : 'Включить триггеры', cmd:'toggleEnabled', hint:'Мастер-переключатель биндера' },
+        { label:'Открыть массовые наказания', cmd:'openPunishments', hint:'Список команд и КД' },
+        { label:'Перезапустить биндер', cmd:'restartBinder', hint:'Перечитать файлы и клавиши' }
+      ];
+    }
+
+    function activate(entry) {
+      if (!entry) return;
+      if (entry.kind === 'trigger') send({ cmd:'openSection', view:'triggers', query:entry.trigger });
+      else if (entry.kind === 'rule') send({ cmd:'openSection', view:'rules', query:entry.ruleNum });
+      else if (entry.view) send({ cmd:'openSection', view:entry.view, query:entry.query || '' });
+      else if (entry.cmd) send({ cmd:entry.cmd });
+    }
+
+    function entryButton(entry, index) {
+      const side = entry.kind === 'trigger'
+        ? `<code>${esc(entry.trigger)}</code>`
+        : entry.kind === 'rule'
+          ? `<span class="entry-side">${entry.favorite ? '<span title="Избранная тема">★</span>' : ''}<code>${esc(entry.ruleNum || '—')}</code><span class="entry-tag">ПРАВИЛО</span><span class="copy-rule" data-copy-rule="${index}" role="button" aria-label="Копировать правило" title="Копировать правило"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></span></span>`
+          : `<span class="entry-tag">${entry.kind === 'section' ? 'РАЗДЕЛ' : 'ДЕЙСТВИЕ'}</span>`;
+      return `<button class="entry ${entry.kind === 'rule' ? 'rule-entry' : ''} ${index === selected ? 'selected' : ''}" data-result="${index}"><span class="entry-copy"><b>${esc(entry.label)}</b><small>${esc(entry.hint || '')}</small></span>${side}</button>`;
+    }
+
+    function ruleClipboardText(entry) {
+      const lines = [`${entry.ruleNum ? `${entry.ruleNum} ` : ''}${entry.label || ''}`.trim()];
+      if (entry.punish) lines.push(`Наказание: ${entry.punish}`);
+      (entry.notes || []).forEach(note => lines.push(`Примечание: ${note}`));
+      return lines.filter(Boolean).join('\n');
+    }
+
+    function copyRule(entry, control) {
+      if (!entry || entry.kind !== 'rule') return;
+      send({ cmd:'copyText', text:ruleClipboardText(entry) });
+      control.classList.add('copied');
+      control.title = 'Скопировано';
+      const old = control.innerHTML;
+      control.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4 10-10"/></svg>';
+      setTimeout(() => { control.classList.remove('copied'); control.title = 'Копировать правило'; control.innerHTML = old; }, 1200);
+    }
+
+    function ruleSearchText(rule, section, doc) {
+      let text = `${rule.num || ''} ${rule.text || ''} ${rule.punish || ''} ${(rule.notes || []).join(' ')} ${section.title || ''} ${doc.title || ''} ${doc.groupTitle || ''}`;
+      const normalized = lower(text);
+      PUNISH_ALIASES.forEach(([ru, en]) => { if (normalized.includes(en)) text += ` ${ru}`; });
+      return text;
+    }
+
+    function flattenRules(data) {
+      const entries = [];
+      for (const doc of data?.docs || []) {
+        for (const section of doc.sections || []) {
+          for (const rule of section.rules || []) {
+            entries.push({
+              kind:'rule', ruleNum:String(rule.num || ''), label:rule.text || section.title || doc.title,
+              docId:String(doc.id || ''), docTitle:doc.title || '',
+              punish:String(rule.punish || ''), notes:(rule.notes || []).map(String),
+              hint:[doc.title, section.title, rule.punish].filter(Boolean).join(' · '),
+              search:ruleSearchText(rule, section, doc)
+            });
+          }
+        }
+      }
+      return entries;
+    }
+
+    async function loadRules() {
+      try {
+        const response = await fetch(`/data/rules.json?t=${Date.now()}`, { cache:'no-store' });
+        if (!response.ok) throw new Error(response.status);
+        ruleEntries = flattenRules(await response.json());
+      } catch (_) {
+        ruleEntries = [];
+      }
+      if (document.getElementById('search').value.trim()) renderSearch();
+    }
+
+    function favoriteRuleDocs() {
+      try { return new Set(JSON.parse(localStorage.getItem('rukia.ruleFavorites.v1') || '[]').map(String)); }
+      catch (_) { return new Set(); }
+    }
+
+    function renderRuleFilters() {
+      const root = document.getElementById('ruleFilters');
+      const search = document.getElementById('search');
+      const active = RULE_FILTERS.find(item => item.key === activeRuleFilter) || RULE_FILTERS[0];
+      root.innerHTML = RULE_FILTERS.map(item => `<button class="rule-filter ${item.key === activeRuleFilter ? 'active' : ''} ${item.favorite ? 'favorite' : ''}" data-rule-filter="${esc(item.key)}" title="${esc(item.title)}">${esc(item.label)}</button>`).join('');
+      root.querySelectorAll('[data-rule-filter]').forEach(button => button.onclick = () => {
+        activeRuleFilter = button.dataset.ruleFilter;
+        try { localStorage.setItem('rukia.overlayRuleFilter.v1', activeRuleFilter); } catch (_) {}
+        selected = 0;
+        renderRuleFilters();
+        renderSearch();
+        search.focus();
+      });
+      search.placeholder = activeRuleFilter === 'all'
+        ? 'Поиск по триггерам, правилам и действиям…'
+        : `Поиск только: ${active.title}`;
+    }
+
+    function bindEntries(root, entries, selector) {
+      root.querySelectorAll(selector).forEach(button => button.onclick = () => activate(entries[Number(button.dataset.index ?? button.dataset.result)]));
+    }
+
+    function renderStart() {
+      const quick = document.getElementById('quickGrid');
+      quick.innerHTML = sections.map((item,index) => `<button class="quick" data-index="${index}">${esc(item.label)}</button>`).join('');
+      bindEntries(quick, sections.map(item => ({...item,kind:'section'})), '[data-index]');
+      const list = document.getElementById('actionList'), items = actions().map(item => ({...item,kind:'action'}));
+      list.innerHTML = items.map((item,index) => entryButton(item,index)).join('');
+      bindEntries(list, items, '[data-result]');
+    }
+
+    function renderSearch() {
+      const query = lower(document.getElementById('search').value.trim());
+      document.getElementById('clear').classList.toggle('show', !!query);
+      document.getElementById('start').hidden = !!query;
+      const results = document.getElementById('results');
+      results.hidden = !query;
+      if (!query) { resultEntries = []; selected = 0; renderStart(); return; }
+      const staticEntries = [
+        ...sections.map(item => ({...item,kind:'section'})),
+        ...actions().map(item => ({...item,kind:'action'}))
+      ];
+      const triggerEntries = (state.triggers || []).map(item => ({
+        kind:'trigger', trigger:item.trigger, label:pretty(item.text) || item.trigger,
+        hint:item.category || 'Триггер', search:`${item.trigger} ${item.text} ${item.category}`
+      }));
+      const favorites = favoriteRuleDocs();
+      const filter = RULE_FILTERS.find(item => item.key === activeRuleFilter) || RULE_FILTERS[0];
+      const scopedRules = ruleEntries
+        .filter(item => activeRuleFilter === 'all'
+          || (activeRuleFilter === 'favorites' ? favorites.has(item.docId) : (filter.docs || []).includes(item.docId)))
+        .map(item => ({ ...item, favorite:favorites.has(item.docId) }));
+      const baseEntries = activeRuleFilter === 'all' ? [...staticEntries, ...triggerEntries] : [];
+      resultEntries = [...baseEntries, ...scopedRules]
+        .filter(item => lower(`${item.label} ${item.hint || ''} ${item.search || ''}`).includes(query))
+        .sort((a, b) => {
+          const rank = item => {
+            if (item.kind === 'rule' && lower(item.ruleNum) === query) return item.favorite ? -0.5 : 0;
+            if (item.kind === 'trigger' && lower(item.trigger) === query) return 0;
+            if (lower(item.label).startsWith(query)) return 1;
+            if (lower(item.search || '').startsWith(query)) return 2;
+            return item.kind === 'rule' ? (item.favorite ? 2.5 : 3) : 4;
+          };
+          return rank(a) - rank(b);
+        })
+        .slice(0, 30);
+      selected = Math.max(0, Math.min(selected, resultEntries.length - 1));
+      results.innerHTML = resultEntries.length ? resultEntries.map(entryButton).join('') : '<div class="empty">Ничего не найдено.<br>Попробуйте другое слово или сокращение.</div>';
+      results.querySelectorAll('[data-result]').forEach(button => button.onclick = () => activate(resultEntries[Number(button.dataset.result)]));
+      results.querySelectorAll('[data-copy-rule]').forEach(control => control.onclick = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        copyRule(resultEntries[Number(control.dataset.copyRule)], control);
+      });
+    }
+
+    function applyPayload(payload) {
+      if (!payload || payload.type !== 'overlayState') return;
+      state = Object.assign(state, payload);
+      document.getElementById('hotkey').textContent = state.overlay?.hotkey || 'F7';
+      const engine = document.getElementById('engineState');
+      engine.classList.toggle('on', Boolean(Number(state.enabled)));
+      engine.textContent = Number(state.enabled) ? `Триггеры включены · ${state.triggerCount || state.triggers.length}` : 'Триггеры выключены';
+      renderRuleFilters();
+      renderSearch();
+    }
+
+    document.getElementById('search').addEventListener('input', () => { selected = 0; renderSearch(); });
+    document.getElementById('clear').onclick = () => { document.getElementById('search').value = ''; selected = 0; renderSearch(); document.getElementById('search').focus(); };
+    document.getElementById('settings').onclick = event => { event.stopPropagation(); send({ cmd:'openSection', view:'settings', query:'__overlay__' }); };
+    document.getElementById('close').onclick = event => { event.stopPropagation(); send({ cmd:'window', action:'close' }); };
+    document.getElementById('dragHandle').addEventListener('pointerdown', event => { if (!event.target.closest('button')) send({ cmd:'window', action:'drag' }); });
+    const scrollBody = document.getElementById('body');
+    scrollBody.addEventListener('wheel', event => {
+      if (event.ctrlKey || (!event.deltaY && !event.deltaX)) return;
+      event.preventDefault();
+      const scale = event.deltaMode === 1 ? 34 : event.deltaMode === 2 ? scrollBody.clientHeight : 1;
+      scrollBody.scrollTop += (event.deltaY || event.deltaX) * scale;
+    }, { passive:false });
+    window.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); send({ cmd:'window', action:'close' }); return; }
+      if (!resultEntries.length || !document.getElementById('search').value.trim()) return;
+      if (event.key === 'ArrowDown') selected = (selected + 1) % resultEntries.length;
+      else if (event.key === 'ArrowUp') selected = (selected - 1 + resultEntries.length) % resultEntries.length;
+      else if (event.key === 'Enter') { event.preventDefault(); activate(resultEntries[selected]); return; }
+      else return;
+      event.preventDefault();
+      renderSearch();
+      document.querySelector('[data-result].selected')?.scrollIntoView({ block:'nearest' });
+    });
+    window.addEventListener('storage', event => {
+      if (event.key === 'rukia.ruleFavorites.v1') { renderRuleFilters(); renderSearch(); }
+    });
+    if (window.BinderHost) window.BinderHost.on(applyPayload);
+    renderRuleFilters();
+    renderStart();
+    loadRules();
+    requestAnimationFrame(() => document.getElementById('search').focus());
+    send({ cmd:'ready' });
+  </script>
+</body>
+</html>
