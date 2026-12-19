@@ -2,47 +2,52 @@
 #Include ..\src\RukiaBinder.ahk
 
 ; Interactive smoke test. Use a disposable Windows session without other clipboard users.
-original := ClipboardAll()
+original := 0
+testClipboard := "452901"
 try {
-    A_Clipboard := "original test clipboard"
-    window := Gui(, "Rukia Binder input test")
+    window := Gui("+AlwaysOnTop", "Rukia Binder input test")
     field := window.AddEdit("w520 r5")
     window.Show()
-    WinWaitActive("ahk_id " window.Hwnd, , 2)
+    WinActivate("ahk_id " window.Hwnd)
+    if !WinWaitActive("ahk_id " window.Hwnd, , 3)
+        throw Error("The test input window could not receive focus")
     field.Focus()
+    original := ClipboardAll()
+    A_Clipboard := testClipboard
+    before := DllCall("GetClipboardSequenceNumber", "uint")
 
-    sample := "Тест " RepeatText("длинный шаблон ", 35)
+    sample := "/test Привет ^+!#{}"
     DllCall("QueryPerformanceFrequency", "int64*", &frequency := 0)
     DllCall("QueryPerformanceCounter", "int64*", &start := 0)
     SendReplacement(sample "{rep}")
     DllCall("QueryPerformanceCounter", "int64*", &end := 0)
     elapsed := Round(1000 * (end - start) / frequency, 2)
-    if elapsed >= 200
-        throw Error("The insertion handler blocked for " elapsed "ms")
-    Sleep(260)
-    if field.Value != sample || A_Clipboard != "original test clipboard"
-        throw Error("The long template or original clipboard was not restored")
+    WaitForValue(field, sample)
+    AssertClipboard(before, testClipboard)
+
+    field.Value := ""
+    longText := RepeatText("а", 499) "🎮" RepeatText(" длинный шаблон", 395)
+    SendReplacement(longText)
+    WaitForValue(field, longText)
+    AssertClipboard(before, testClipboard)
 
     field.Value := ""
     SendReplacement("А{space}Б{!}{left 1}Y{enter}строка")
-    Sleep(100)
-    if StrReplace(field.Value, "`r") != "А БY`nстрока!"
-        throw Error("Special-key order differs: " field.Value)
+    WaitForValue(field, "А БY`nстрока!")
+    AssertClipboard(before, testClipboard)
 
     field.Value := ""
-    SendReplacement("Новый текст")
-    Sleep(70)
-    A_Clipboard := "new user clipboard"
-    Sleep(200)
-    if field.Value != "Новый текст" || A_Clipboard != "new user clipboard"
-        throw Error("The clipboard restoration overwrote a newer copy")
-    FileAppend("Windows input smoke passed. Long-template handler: " elapsed "ms.`n", "*", "UTF-8")
+    SendReplacement("Первая строка`r`nВторая строка")
+    WaitForValue(field, "Первая строка`nВторая строка")
+    Sleep(220)
+    AssertClipboard(before, testClipboard)
+    FileAppend("Windows input smoke passed. Short command handler: " elapsed "ms.`n", "*", "UTF-8")
 } catch as err {
     FileAppend(err.Message "`n" err.Stack "`n", "**", "UTF-8")
     ExitApp(1)
 } finally {
-    RestoreClipboard(true)
-    A_Clipboard := original
+    if original && A_Clipboard = testClipboard
+        A_Clipboard := original
 }
 ExitApp(0)
 
@@ -51,4 +56,16 @@ RepeatText(text, count) {
     Loop count
         value .= text
     return value
+}
+WaitForValue(field, expected) {
+    deadline := A_TickCount + 2500
+    while StrReplace(field.Value, "`r") != expected {
+        if A_TickCount >= deadline
+            throw Error("Unexpected text input. Expected " StrLen(expected) " UTF-16 units, got " StrLen(field.Value))
+        Sleep(25)
+    }
+}
+AssertClipboard(sequence, expected) {
+    if A_Clipboard != expected || DllCall("GetClipboardSequenceNumber", "uint") != sequence
+        throw Error("Trigger insertion modified the clipboard")
 }

@@ -1,7 +1,7 @@
 ﻿;@Ahk2Exe-SetMainIcon RukiaBinder.ico
 ;@Ahk2Exe-SetProductName Rukia Binder
 ;@Ahk2Exe-SetDescription Rukia Binder
-;@Ahk2Exe-SetVersion 3.27.0.0
+;@Ahk2Exe-SetVersion 3.28.0.0
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 #Warn All, Off
@@ -2148,7 +2148,7 @@ global G_TuneRunning := false
 global G_TuneTarget := 0
 global G_TuneLoopActive := false
 global G_TunePanelShown := false
-global G_AppVersion := "3.27"
+global G_AppVersion := "3.28"
 global G_BuildTag := G_AppVersion
 global G_UpdateRepo := "maksimkasketch/rukia-binder"
 global G_UpdateAuto := true
@@ -2159,7 +2159,6 @@ global G_UpdateNotes := ""
 global G_UpdateUrl := ""
 global G_UpdateSha := ""
 global G_UpdateSize := 0
-global G_Paste := 0
 global G_ScrapeGui := 0
 global G_ScrapeCtrl := 0
 global G_ScrapeCore := 0
@@ -2216,7 +2215,6 @@ StartupWeaponsFetch()
 OnExit(OnBinderExit)
 }
 OnBinderExit(*) {
-RestoreClipboard(true)
 OnMessage(0x83, HideTopResizeBorder, 0)
 StopTune(false)
 SetTimer(ScrapeTimeout, 0)
@@ -3710,79 +3708,45 @@ TriggerFired(item, *) {
     RecordActivation(item, isReport)
 }
 SendReplacement(text) {
-    ; Fold literal markers into text. Real key sequences use SendText so a pending
-    ; paste cannot race ahead of Enter or a caret movement in the chat field.
+    ; Hotstrings send text without taking ownership of the user's clipboard.
     text := RegExReplace(text, "i)\{rep\}")
     text := RegExReplace(text, "i)\{space\}", " ")
     text := StrReplace(text, "{!}", "!")
-    pattern := "i)\{(?:enter|left\s+(\d+))\}"
-    if !RegExMatch(text, pattern) {
-        if text != ""
-            PasteFast(text)
-        return
-    }
+    pattern := "i)\{(enter|left\s+(\d+))\}|(`r`n|[`r`n`t])"
     pos := 1
     while RegExMatch(text, pattern, &marker, pos) {
         if marker.Pos > pos
-            SendText(SubStr(text, pos, marker.Pos - pos))
-        if marker[1] = ""
+            SendLiteralText(SubStr(text, pos, marker.Pos - pos))
+        if marker[1] = "enter"
             Send("{Enter}")
-        else if marker[1] + 0 > 0
-            Send("{Left " (marker[1] + 0) "}")
+        else if marker[2] != "" {
+            if marker[2] + 0 > 0
+                Send("{Left " (marker[2] + 0) "}")
+        }
+        else if marker[3] != ""
+            ; Send a text character, leaving the action of pressing Enter to {enter}.
+            SendInput(marker[3] = "`t" ? "{U+0009}" : "{U+000A}")
         pos := marker.Pos + marker.Len
     }
     if pos <= StrLen(text)
-        SendText(SubStr(text, pos))
+        SendLiteralText(SubStr(text, pos))
 }
-ClipboardSequence() => DllCall("GetClipboardSequenceNumber", "uint")
-PasteFast(text) {
-    global G_Paste
-    target := WinExist("A")
-    if G_Paste || DllCall("GetOpenClipboardWindow", "ptr") {
-        SendText(text)
-        return
-    }
-    try {
-        sequence := ClipboardSequence()
-        original := ClipboardAll()
-        if ClipboardSequence() != sequence {
-            if WinActive("ahk_id " target)
-                SendText(text)
-            return
+SendLiteralText(text) {
+    chunkSize := 500
+    total := StrLen(text)
+    pos := 1
+    while pos <= total {
+        length := Min(chunkSize, total - pos + 1)
+        if pos + length <= total {
+            ; Keep UTF-16 surrogate pairs together at the batch boundary.
+            lastUnit := NumGet(StrPtr(text) + (pos + length - 2) * 2, "UShort")
+            if lastUnit >= 0xD800 && lastUnit <= 0xDBFF
+                length -= 1
         }
-        A_Clipboard := text
-        G_Paste := {original: original, sequence: ClipboardSequence(), attempts: 0}
-    } catch {
-        if WinActive("ahk_id " target)
-            SendText(text)
-        return
-    }
-    if WinActive("ahk_id " target) {
-        SendInput("^v")
-        SetTimer(RestoreClipboard, -200)
-    } else {
-        RestoreClipboard()
-    }
-}
-RestoreClipboard(exiting := false) {
-    global G_Paste
-    Critical("On")
-    if !G_Paste
-        return
-    if ClipboardSequence() != G_Paste.sequence {
-        G_Paste := 0
-        return
-    }
-    try {
-        if DllCall("GetOpenClipboardWindow", "ptr")
-            throw Error("Clipboard is busy")
-        A_Clipboard := G_Paste.original
-        G_Paste := 0
-    } catch {
-        if !exiting && ++G_Paste.attempts <= 5
-            SetTimer(RestoreClipboard, -80)
-        else
-            G_Paste := 0
+        SendText(SubStr(text, pos, length))
+        pos += length
+        if pos <= total
+            Sleep(15) ; Give the destination time to drain its input queue.
     }
 }
 CopyToClipboard(sender, id, text) {
@@ -3795,7 +3759,7 @@ CompleteClipboardCopy(sender, id, text, attempt) {
     ok := false
     if text != "" && StrLen(text) <= 30000 {
         try {
-            if G_Paste || DllCall("GetOpenClipboardWindow", "ptr")
+            if DllCall("GetOpenClipboardWindow", "ptr")
                 throw Error("Clipboard is busy")
             A_Clipboard := text
             ok := true
