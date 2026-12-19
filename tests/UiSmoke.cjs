@@ -114,6 +114,35 @@ async function main() {
         await page.locator('#guideModalClose').waitFor();
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('#itemGrid .item-open-button').first().evaluate(button => button === document.activeElement), true);
+
+        await page.evaluate(() => window.deliver({ type: 'navigate', view: 'info' }));
+        await page.locator('#globalSearch').fill('лосось');
+        const frying = page.locator('[data-guide="fry"] [data-open-topic]');
+        await frying.click();
+        await page.locator('#topicModal[aria-hidden="false"]').waitFor();
+        assert.match(await page.locator('#topicBody').textContent(), /Стальноголовый лосось/);
+        assert.doesNotMatch(await page.locator('#topicBody').textContent(), /Краснопёрка/);
+        await page.locator('#topicSearch').fill('');
+        await page.locator('#topicBlocks').getByRole('button', { name: 'Мясо' }).click();
+        assert.match(await page.locator('#topicBody').textContent(), /Койот/);
+        assert.equal(await page.locator('.topic-reader').evaluate(element => element.scrollWidth > element.clientWidth + 1), false);
+        await page.keyboard.press('Escape');
+        assert.equal(await frying.evaluate(button => button === document.activeElement), true);
+        assert.equal(await page.locator('#globalSearch').inputValue(), 'лосось');
+
+        await page.locator('#globalSearch').fill('навыки персонажа');
+        await page.locator('[data-guide="skills"] [data-open-topic]').click();
+        await page.locator('#topicBody').getByRole('button', { name: /Сила/ }).first().click();
+        assert.match(await page.locator('.topic-detail').textContent(), /strength/);
+        assert.equal(await page.locator('.modal:visible').count(), 1);
+        await page.locator('#topicFavorite').click();
+        await page.locator('#topicClose').click();
+        assert.equal(await page.locator('[data-guide="skills"] [data-guide-favorite]').getAttribute('aria-pressed'), 'true');
+        await page.locator('#globalSearch').fill('дрон');
+        await page.locator('[data-guide="cooldowns"] [data-open-topic]').click();
+        assert.match(await page.locator('#topicBody').textContent(), /30 секунд.*1 минута/);
+        await page.keyboard.press('Escape');
+        await page.locator('#globalSearch').fill('');
         assert.deepEqual(errors, []);
 
         const themePreview = await context.newPage();

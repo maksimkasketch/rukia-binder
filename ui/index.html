@@ -1956,10 +1956,8 @@
             <label class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="guideSearch" autocomplete="off" spellcheck="false" placeholder="Найти по справочнику: жарка, дропы, залог, КД, роялти…"></label>
             <div class="toolbar-buttons">
               <button class="secondary-button guide-favorites-filter" id="guideFavoritesFilter" aria-pressed="false"><span>☆</span>Избранные темы <b id="guideFavoritesCount">0</b></button>
-              <button class="secondary-button" id="guideCollapse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m18 15-6-6-6 6"/></svg>Свернуть всё</button>
             </div>
           </div>
-          <div class="pinned-note" id="guidePinnedNote"></div>
           <div class="guide-grid" id="guideList"></div>
           <div class="list-footer" id="guideFooter"></div>
         </section>
@@ -2190,6 +2188,27 @@
     </main>
   </div>
   <div class="toast" id="toast" role="status"></div>
+  <div class="modal-backdrop" id="topicModal" aria-hidden="true">
+    <article class="modal topic-reader" role="dialog" aria-modal="true" aria-labelledby="topicTitle">
+      <header class="topic-header">
+        <div class="topic-title">
+          <div class="topic-kicker">Информация</div>
+          <h2 id="topicTitle"></h2>
+          <p id="topicSubtitle"></p>
+        </div>
+        <div class="topic-actions">
+          <button type="button" class="modal-close topic-star" id="topicFavorite" aria-label="Добавить тему в избранное" aria-pressed="false">☆</button>
+          <button type="button" class="modal-close" id="topicClose" aria-label="Закрыть тему">×</button>
+        </div>
+      </header>
+      <div class="topic-tools">
+        <label class="top-search"><input type="search" id="topicSearch" aria-label="Поиск внутри темы" placeholder="Поиск внутри темы" autocomplete="off"></label>
+        <nav class="topic-blocks" id="topicBlocks" aria-label="Подразделы темы"></nav>
+      </div>
+      <div class="topic-body" id="topicBody" tabindex="0" aria-label="Содержание темы"></div>
+      <footer class="topic-sources" id="topicSources" hidden></footer>
+    </article>
+  </div>
   <div class="modal-backdrop" id="guideModal" aria-hidden="true">
     <div class="modal guide-modal" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
       <div class="modal-head">
@@ -2341,7 +2360,7 @@
         if (event.key !== 'Tab') return;
         const dialog = document.querySelector('.modal-backdrop.open');
         if (!dialog) return;
-        const controls = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], summary')]
+        const controls = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], summary, [tabindex="0"]')]
           .filter(control => control.getClientRects().length && control.tabIndex >= 0);
         const first = controls[0], last = controls.at(-1);
         if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
@@ -2807,7 +2826,7 @@
       const VIEW_ACTIONS = {
         triggers: [['Новый триггер', 'newTrigger'], ['Перечитать файл', 'reloadTriggers']],
         rules: [['Свернуть всё', 'rulesCollapse']],
-        info: [['Избранные темы', 'guideFavoritesFilter'], ['Свернуть всё', 'guideCollapse']],
+        info: [[() => guideFavoritesOnly ? 'Все темы' : 'Избранные темы', 'guideFavoritesFilter']],
         zones: [['Обновить карту', 'reloadZones'], ['Открыть отдельно', 'zonesOpenSite']],
         custom: [[() => customArrange ? 'Готово' : 'Расставить', 'arrangeCustomBoard'], ['Настроить карточки', 'configureCustomBoard']]
       };
@@ -4112,7 +4131,7 @@
         ] },
         { key:'farm', icon:'sprout', title:'Уровни фермы', sub:'Что доступно по опыту', blocks:[
           { solo:true, pairs:[
-            ['Апельсины','до 1194 опыта'], ['Пшеница','1195 – 1689'], ['Картофель','1690 – 2449'],
+            ['Апельсины','0 – 1194 опыта'], ['Пшеница','1195 – 1689'], ['Картофель','1690 – 2449'],
             ['Капуста','2450 – 3639'], ['Кукуруза','3640 – 5249'], ['Тыква','5250 – 7839'],
             ['Бананы','7840 и больше'], ['Кусты Green','от 0']
           ] }
@@ -4174,13 +4193,16 @@
         { key:'bail', icon:'scales', title:'Залог и судимость', sub:'Суммы и выплаты', blocks:[
           { solo:true, pairs:[
             ['Максимальный залог','125 000$'],
-            ['Минимальный залог','5 000 или 15 000$'],
-            ['Выплата за задержание','1500$ игроку и 500$ фракции'],
+            ['Выплата игроку за задержание','1500$'],
             ['Доля фракции с залога','15% арестовавшей фракции']
           ] },
-          { items:[
+          { title:'Где посмотреть судимость', items:[
             'Крайний срок спадения судимости отображается в F2.',
             'Остаток залога после доли арестовавшей фракции уходит в воздух.'
+          ] },
+          { title:'Нужно сверить', items:[
+            'Для минимального залога в FAQ указаны два значения: 5000$ и 15 000$. Уточните сумму в игре для конкретного задержания.',
+            'Выплата 500$ на счёт фракции указана в FAQ с оговоркой и требует уточнения.'
           ] }
         ] },
         { key:'houserob', icon:'house', title:'Ограбление домов', sub:'Набор, процесс и сбыт', blocks:[
@@ -4204,10 +4226,63 @@
           ] }
         ] },
         { key:'promo', icon:'gift', title:'Промокод', sub:'Награды за приглашение', blocks:[
-          { solo:true, pairs:[
-            ['Пригласивший','7500$ при 3 lvl и 10% от доната'],
+          { title:'Награды', solo:true, pairs:[
+            ['Пригласивший','7500$, когда приглашённый достигнет 3-го уровня, и 10% от доната'],
             ['Приглашённый от игрока','20 000$ + 3 дня Premium'],
             ['Приглашённый от медиа','50 000$ + 7 дней Premium']
+          ] },
+          { title:'Когда вводить', items:[
+            'Команду /promo используют до 3-го уровня. Бонусы за приглашение начисляются при достижении 3-го уровня.'
+          ] }
+        ] },
+        { key:'faqState', icon:'shield', title:'FAQ State', sub:'Задержание, розыск и взаимодействие с игроками', sources:[
+          ['ПГО','https://forum.majestic-rp.ru/threads/pravila-gosudarstvennykh-organizatsii.8672/'],
+          ['ОПП','https://forum.majestic-rp.ru/threads/osnovnyye-pravila-proyekta.8036/']
+        ], blocks:[
+          { title:'Задержание и розыск', items:[
+            'Проверяйте, установил ли сотрудник личность персонажа и чем обосновал розыск или задержание. Сравните видеофиксацию с требованиями ПГО.',
+            'Если спор касается правомерности решения по внутриигровому закону, отдельно разберите этот вопрос и возможное нарушение правил проекта.'
+          ] },
+          { title:'Чат и фиксация', items:[
+            'При разборе общения учитывайте, кто присутствовал, где происходила ситуация и была ли она частью RP-процесса.',
+            'Для спорного эпизода сначала посмотрите полную фиксацию: начало взаимодействия, действия сторон и момент предполагаемого нарушения.'
+          ] }
+        ] },
+        { key:'faqCrime', icon:'flag', title:'FAQ Crime', sub:'Игровые ограбления, похищения и функционал бритья', sources:[
+          ['Правила ограблений и похищений','https://forum.majestic-rp.ru/threads/pravila-ograblenii-i-pokhishchenii.8254/']
+        ], blocks:[
+          { title:'Разбор игровых ситуаций', items:[
+            'При разборе случая учитывайте тип ситуации, число участников, игровую зону и действия, которые видны на записи.',
+            'Если спор связан с требованиями к игроку или условиями выкупа, сверяйте именно этот эпизод с действующей редакцией ПОиП. Для спорных случаев не подставляйте готовый срок по одному признаку.'
+          ] },
+          { title:'Бритьё', items:[
+            'По присланному FAQ доступ к действию зависит от фракции персонажа. Уже лысого персонажа функционально побрить нельзя.',
+            'Доступность действия в игре и допустимость его применения в конкретной RP-ситуации проверяются отдельно.'
+          ] }
+        ] },
+        { key:'faqMechanics', icon:'info', title:'FAQ по механикам', sub:'Работы, лицензии и рыбалка', blocks:[
+          { title:'Лицензии и работы', pairs:[
+            ['Категории в FAQ','Drive M, Drive D, CDL B, CDL A'],
+            ['Водитель автобуса','CDL B'],
+            ['Уровней навыка грибника','6'],
+            ['Бананы','7-й уровень фермерства']
+          ] },
+          { title:'Рыбалка', pairs:[
+            ['Удочка','Мирная рыба'],
+            ['Спиннинг','Хищная рыба'],
+            ['Открытый океан','6-й уровень навыка рыбака'],
+            ['Отпустить пойманную рыбу','Дополнительные очки навыка']
+          ] }
+        ] },
+        { key:'faqSituations', icon:'scales', title:'FAQ по игровым ситуациям', sub:'Как проверить жалобу и подобрать пункт правил', sources:[
+          ['Основные правила проекта','https://forum.majestic-rp.ru/threads/osnovnyye-pravila-proyekta.8036/']
+        ], blocks:[
+          { title:'Жалобы на общение', items:[
+            'Проверяйте контекст фразы и её адресата. Одна цитата без предшествующего диалога может менять смысл.',
+            'Уточните, шла ли речь в IC или OOC, и подберите пункт по действующей редакции ОПП.'
+          ] },
+          { title:'Несколько участников', items:[
+            'Разберите действия каждого участника по записи. Для DM и спорных вмешательств в RP-процесс важны причина, начало взаимодействия и его последствия.'
           ] }
         ] },
         { key:'limits', icon:'lock', title:'Временные ограничения', sub:'Что недоступно, пока действует лимит', blocks:[
@@ -4282,10 +4357,7 @@
           { solo:true, pairs:[
             ['Банк после ограбления','24 часа'],
             ['Функциональное КД фракции на банк','сутки, сброс в 00:00'],
-            ['Аренда транспорта','3 минуты'],
             ['Нахождение в камере','15 минут'],
-            ['Штраф одному водителю','15 минут, с подпиской 30'],
-            ['Срез бронежилета и ограбление игрока','удачное 60 минут, неудачное 15'],
             ['Ограбление дома или бизнеса','15 минут'],
             ['Взятие угонки','10 минут'],
             ['Срез камеры','15 минут при любом исходе'],
@@ -4295,13 +4367,11 @@
             ['Контракт white (2 lvl)','12 минут'],
             ['Контракт green (2 lvl)','5 минут'],
             ['Контракт «Конспирация»','48 часов'],
-            ['Контракт «Тюнинг»','6 часов'],
             ['Выпадение предметов с ВЗА','5 минут'],
             ['Выпадение с бизнесов, банков, тайников','10 минут'],
             ['Обыск одной машины по ордеру','30 минут'],
             ['Массовая выплата во фракции','72 часа'],
             ['Глушилка GPS','30 минут'],
-            ['Взятие дрона из инвентаря','30 секунд'],
             ['Воздушный горн','15 секунд'],
             ['Взятие оружия после смерти','4 минуты, нож — сразу'],
             ['Преследование','КД нет'],
@@ -4309,16 +4379,25 @@
             ['Игра на игрока между серверами','24 часа'],
             ['Игра на игрока между семьями','48 часов на одном сервере'],
             ['Игра между персонажами','48 часов']
+          ] },
+          { title:'Расхождения в FAQ', pairs:[
+            ['Аренда транспорта','В справочнике 3 минуты, в FAQ 5 минут'],
+            ['Штраф одному водителю','В справочнике 15 минут (30 с подпиской), в FAQ 20 минут'],
+            ['Срез бронежилета и ограбление','В справочнике 60 минут при успехе и 15 при неудаче. В FAQ 60 минут для среза и 5 минут для ограбления'],
+            ['Контракт «Тюнинг»','В справочнике 6 часов, в FAQ 24 часа'],
+            ['Взятие дрона','В справочнике 30 секунд, в FAQ 1 минута']
           ] }
         ] },
         { key:'captsFamily', icon:'flag', title:'Капты: семейные', sub:'КД, переносы и лимиты', blocks:[
           { title:'КД', solo:true, pairs:[
-            ['Нейтральный квадрат 1×1 и 2×2','атака 5 минут'],
             ['Захваченный квадрат 1×1 и 2×2','атака 20 минут'],
             ['Защита захваченного квадрата','20 минут'],
             ['Отменённая атака','10 минут'],
             ['После успешной атаки','30 минут'],
             ['Необычный квадрат и 2×2','30 минут, −1 атака']
+          ] },
+          { title:'Расхождение в FAQ', pairs:[
+            ['Нейтральный квадрат','В справочнике для 1×1 и 2×2 указано 5 минут. В FAQ для обычного нейтрального квадрата указано 15 минут. Уточните режим и актуальный КД в игре.']
           ] },
           { title:'Назначение и переносы', items:[
             'Назначить атаку можно за 15 – 45 минут, максимальный перенос капта — 15 минут.',
@@ -4352,7 +4431,7 @@
         ] }
       ];
 
-      const guideOpen = new Set();
+      let topicReader = null;
       let itemsByName = null;
       let guideFavorites = new Set();
       let guideFavoritesOnly = false;
@@ -4372,11 +4451,8 @@
       function toggleGuideFavorite(sectionKey) {
         const key = String(sectionKey);
         if (guideFavorites.has(key)) guideFavorites.delete(key);
-        else { guideFavorites.add(key); guideOpen.add(key); }
+        else guideFavorites.add(key);
         saveGuideFavorites();
-        const surface = byId('content'), top = surface.scrollTop;
-        renderGuide();
-        surface.scrollTop = top;
         return guideFavorites.has(key);
       }
 
@@ -4388,9 +4464,6 @@
 
       function guideSections() {
         const sections = baseSections().slice();
-        const validKeys = new Set(sections.map(section => String(section.key)));
-        const cleaned = new Set(Array.from(guideFavorites).filter(key => validKeys.has(key)));
-        if (cleaned.size !== guideFavorites.size) { guideFavorites = cleaned; saveGuideFavorites(); }
         sections.sort((a, b) => Number(isGuideFavorite(b)) - Number(isGuideFavorite(a)));
         return guideFavoritesOnly ? sections.filter(isGuideFavorite) : sections;
       }
@@ -4430,141 +4503,152 @@
         return lower(`${tile.n} ${tile.v || ''} ${tile.desc || ''} ${(tile.rows || []).map(r => r.join(' ')).join(' ')}`);
       }
 
-      function renderGuide() {
-        const list = byId('guideList'), footer = byId('guideFooter');
-        const query = lower(byId('guideSearch').value.trim());
-        const sections = guideSections();
-        let matched = 0, visible = 0;
-        const html = sections.map((section, sectionIndex) => {
-          const sectionHit = !query || lower(`${section.title} ${section.sub || ''}`).includes(query);
-          let rows = 0;
-          const blocks = section.blocks.map((block, blockIndex) => {
-            const blockHit = sectionHit || (!!block.title && lower(block.title).includes(query));
-            const keep = text => blockHit || lower(text).includes(query);
-            const head = block.title ? `<div class="guide-block-title">${highlight(block.title, query)}</div>` : '';
-            if (block.tiles) {
-              const tiles = block.tiles.map((tile, index) => ({ tile, index })).filter(({ tile }) => blockHit || tileHay(tile).includes(query));
-              if (!tiles.length) return '';
-              rows += tiles.length;
-              // Ряд карточек держим одинаковым: галерея — когда картинки есть почти у всех.
-              const gallery = tiles.filter(({ tile }) => tileImage(tile)).length >= tiles.length * 0.6;
-              return `<div class="guide-block">${head}<div class="guide-tiles">${tiles.map(({ tile, index }) => {
-                const image = tileImage(tile);
-                const thumb = image
-                  ? `<span class="guide-thumb ${gallery ? '' : 'mini'}"><img src="${esc(image)}" alt="" loading="lazy" onerror="this.parentElement.remove()"></span>`
-                  : (gallery ? `<span class="guide-thumb"><b>${esc((tile.n || '?').slice(0, 1).toUpperCase())}</b></span>` : '');
-                return `<article class="guide-tile ${gallery ? '' : 'flat'} ${gallery && tile.shot ? 'shot' : ''}">
-                  <button class="guide-tile-main" data-tile="${blockIndex}:${index}">
-                    ${thumb}
-                    <span class="guide-tile-copy"><b>${highlight(tile.n, query)}</b>${tile.v ? `<small>${highlight(tile.v, query)}</small>` : ''}</span>
-                  </button>
-                </article>`;
-              }).join('')}</div></div>`;
-            }
-            if (block.pairs) {
-              const pairs = block.pairs.filter(pair => keep(pair.join(' ')));
-              if (!pairs.length) return '';
-              rows += pairs.length;
-              return `<div class="guide-block">${head}<div class="guide-pairs ${block.solo ? 'solo' : ''}">${pairs.map(pair =>
-                `<div class="guide-pair"><span>${highlight(pair[0], query)}</span><b>${highlight(pair[1], query)}</b></div>`).join('')}</div></div>`;
-            }
-            const items = (block.items || []).filter(keep);
-            if (!items.length) return '';
-            rows += items.length;
-            return `<div class="guide-block">${head}<ul class="guide-lines">${items.map(item => `<li>${highlight(item, query)}</li>`).join('')}</ul></div>`;
-          }).filter(Boolean);
-          if (!blocks.length) return '';
-          matched += rows; visible++;
-          const total = guideRows(section);
-          const open = !!query || guideOpen.has(section.key);
-          const favorite = isGuideFavorite(section);
-          return `<section class="guide-card ${open ? 'open' : ''} ${favorite ? 'favorite' : ''}" data-guide="${esc(section.key)}">
-            <div class="guide-card-top">
-              <button class="guide-head" aria-expanded="${open}">
-                <i class="guide-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${GUIDE_ICONS[section.icon] || GUIDE_ICONS.default}</svg></i>
-                <span class="guide-title">
-                  <b>${highlight(section.title, query)}</b>
-                  ${section.sub ? `<small>${highlight(section.sub, query)}</small>` : ''}
-                  <span class="guide-meta">${String(sectionIndex + 1).padStart(2, '0')} / ${query ? `${num(rows)} из ${num(total)}` : countWord(total, WORDS.record)}${favorite ? ' · закреплено' : ''}</span>
-                </span>
-              </button>
-              <div class="guide-actions">
-                <button class="guide-topic-favorite ${favorite ? 'on' : ''}" data-guide-favorite="${esc(section.key)}" title="${favorite ? 'Убрать тему из избранного' : 'Закрепить тему'}" aria-label="${favorite ? 'Убрать тему из избранного' : 'Закрепить тему'}">${favorite ? '★' : '☆'}</button>
-                <button class="guide-toggle" title="${open ? 'Свернуть тему' : 'Открыть тему'}" aria-label="${open ? 'Свернуть тему' : 'Открыть тему'}" aria-expanded="${open}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
-              </div>
-            </div>
-            <div class="guide-body">${blocks.join('')}</div>
-          </section>`;
-        }).filter(Boolean).join('');
-        list.innerHTML = html || `<div class="empty-state">${guideFavoritesOnly ? 'Избранных тем пока нет.<br>Закрепите тему звездой в её заголовке.' : 'По этому запросу в справочнике ничего не нашлось.'}</div>`;
-        list.querySelectorAll('.guide-head, .guide-toggle').forEach(control => control.onclick = () => {
-          const card = control.closest('.guide-card');
-          const open = card.classList.toggle('open');
-          card.querySelectorAll('[aria-expanded]').forEach(node => node.setAttribute('aria-expanded', String(open)));
-          const toggle = card.querySelector('.guide-toggle');
-          toggle.title = open ? 'Свернуть тему' : 'Открыть тему';
-          toggle.setAttribute('aria-label', toggle.title);
-          if (open) guideOpen.add(card.dataset.guide);
-          else guideOpen.delete(card.dataset.guide);
-        });
-        list.querySelectorAll('.guide-tile-main').forEach(tile => tile.onclick = () => {
-          const key = tile.closest('.guide-card').dataset.guide;
-          const [blockIndex, index] = tile.dataset.tile.split(':').map(Number);
-          openGuideTile(key, blockIndex, index);
-        });
-        list.querySelectorAll('[data-guide-favorite]').forEach(button => button.onclick = event => {
-          event.stopPropagation();
-          const added = toggleGuideFavorite(button.dataset.guideFavorite);
-          toast(added ? 'Тема добавлена в избранное' : 'Тема удалена из избранного');
-        });
-        byId('guideFavoritesCount').textContent = num(guideFavorites.size);
-        byId('guideFavoritesFilter').classList.toggle('active', guideFavoritesOnly);
-        byId('guideFavoritesFilter').setAttribute('aria-pressed', String(guideFavoritesOnly));
-        byId('guideFavoritesFilter').querySelector('span').textContent = guideFavoritesOnly ? '★' : '☆';
-        byId('guidePinnedNote').innerHTML = guideFavorites.size
-          ? `<span style="color:var(--brand-gold)">★</span><span>Закреплено <b>${countWord(guideFavorites.size, ['тема', 'темы', 'тем'])}</b>. Избранное относится ко всей теме вместе со всеми её таблицами и карточками.</span>`
-          : '<span>☆</span><span>Звезда в заголовке закрепляет <b>всю тему целиком</b>.</span>';
-        footer.textContent = query
-          ? `Найдено ${countWord(matched, WORDS.match)} в ${countWord(visible, WORDS.sectionIn)}`
-          : `${countWord(baseSections().length, WORDS.section)} · ${countWord(baseSections().reduce((sum, section) => sum + guideRows(section), 0), WORDS.rule)}`;
+      function matchingGuideBlocks(section, query) {
+        const sectionHit = !query || lower(`${section.title} ${section.sub || ''}`).includes(query);
+        return section.blocks.map((block, index) => {
+          const blockHit = sectionHit || lower(block.title || '').includes(query);
+          const type = block.tiles ? 'tiles' : block.pairs ? 'pairs' : 'items';
+          const rows = (block[type] || []).filter(row => blockHit || (type === 'tiles'
+            ? tileHay(row).includes(query)
+            : lower(type === 'pairs' ? row.join(' ') : row).includes(query)));
+          return { index, title: block.title || (type === 'pairs' ? 'Параметры' : 'Общее'), type, rows };
+        }).filter(block => block.rows.length);
       }
 
-      function openGuideTile(key, blockIndex, index) {
-        const section = guideSections().find(s => s.key === key);
-        const block = section && section.blocks[blockIndex];
-        const tile = block && block.tiles && block.tiles[index];
-        if (!tile) return;
-        const item = tileItem(tile);
-        const image = tileImage(tile);
-        byId('guideModalThumb').classList.toggle('shot', !!tile.shot);
-        byId('guideModalThumb').innerHTML = image
-          ? `<img src="${esc(image)}" alt="" data-fallback="${esc((tile.n || '?').slice(0, 1).toUpperCase())}" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:this.dataset.fallback}))">`
-          : `<b>${esc((tile.n || '?').slice(0, 1).toUpperCase())}</b>`;
-        byId('guideModalTitle').textContent = tile.n;
-        byId('guideModalSub').textContent = tile.origin || [section.title, block.title].filter(Boolean).join(' · ');
-        const tags = [];
-        if (item) {
-          (item.cats || []).forEach(c => tags.push(`<span class="tag cat">${esc(c)}</span>`));
-          (item.sources || []).slice(0, 4).forEach(s => tags.push(`<span class="tag src">${esc(s)}</span>`));
-          if (item.market && item.market.avg) tags.push(`<span class="tag money">рынок ≈ ${num(item.market.avg)}$</span>`);
+      function renderGuide() {
+        const list = byId('guideList');
+        const query = lower(byId('guideSearch').value.trim());
+        const sections = guideSections();
+        const visible = sections.map(section => ({
+          section,
+          matches: matchingGuideBlocks(section, query).reduce((sum, block) => sum + block.rows.length, 0)
+        })).filter(item => item.matches);
+        list.innerHTML = visible.map(({section, matches}) => {
+          const favorite = isGuideFavorite(section);
+          return `<article class="guide-card" data-guide="${esc(section.key)}">
+            <button type="button" class="guide-head" data-open-topic aria-haspopup="dialog">
+              <i class="guide-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GUIDE_ICONS[section.icon] || GUIDE_ICONS.default}</svg></i>
+              <span class="guide-title"><b>${highlight(section.title, query)}</b><small>${highlight(section.sub, query)}</small>
+                <span class="guide-meta">${query ? `Найдено ${num(matches)} из ${num(guideRows(section))}` : countWord(matches, WORDS.record)}</span>
+              </span>
+              <span class="guide-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button type="button" class="guide-topic-favorite${favorite ? ' on' : ''}" data-guide-favorite="${esc(section.key)}"
+              aria-pressed="${favorite}" aria-label="${favorite ? 'Убрать из избранного' : 'Добавить в избранное'}: ${esc(section.title)}">${favorite ? '★' : '☆'}</button>
+          </article>`;
+        }).join('') || `<div class="empty-state">${guideFavoritesOnly ? 'В избранном нет подходящих тем.' : 'Темы по запросу не найдены.'}</div>`;
+        const favorites = baseSections().filter(isGuideFavorite).length;
+        const filter = byId('guideFavoritesFilter');
+        byId('guideFavoritesCount').textContent = num(favorites);
+        filter.setAttribute('aria-pressed', String(guideFavoritesOnly));
+        const topFilter = byId('topProxy').querySelector('[data-proxy="guideFavoritesFilter"]');
+        if (topFilter) {
+          topFilter.setAttribute('aria-pressed', String(guideFavoritesOnly));
+          topFilter.textContent = guideFavoritesOnly ? 'Все темы' : 'Избранные темы';
         }
-        byId('guideModalTags').innerHTML = tags.join('');
-        const desc = tile.desc || (item && (item.desc || item.info)) || '';
-        const descNode = byId('guideModalDesc');
-        descNode.textContent = desc;
-        descNode.hidden = !desc;
+        byId('guideFooter').textContent = query
+          ? `Найдено ${countWord(visible.reduce((sum, item) => sum + item.matches, 0), WORDS.match)} в ${countWord(visible.length, WORDS.sectionIn)}`
+          : countWord(visible.length, ['тема', 'темы', 'тем']);
+      }
+
+      function openGuideTopic(key) {
+        const section = baseSections().find(item => item.key === key);
+        if (!section) return;
+        topicReader = { section, block: -1, entry: 0, favoriteChanged: false };
+        byId('topicTitle').textContent = section.title;
+        byId('topicSubtitle').textContent = section.sub || '';
+        byId('topicSearch').value = byId('guideSearch').value;
+        const sources = byId('topicSources');
+        sources.replaceChildren();
+        for (const [label, url] of section.sources || []) {
+          if (!/^https:\/\/forum\.majestic-rp\.ru\/threads\/[\w.-]+\/$/.test(url)) continue;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'secondary-button';
+          button.textContent = label;
+          button.onclick = () => send({cmd:'openUrl', url});
+          sources.append(button);
+        }
+        sources.hidden = !sources.childElementCount;
+        renderTopicFavorite();
+        renderTopicReader();
+        showDialog(byId('topicModal'), byId('topicClose'));
+        byId('topicBody').scrollTop = 0;
+      }
+
+      function renderTopicFavorite() {
+        const favorite = isGuideFavorite(topicReader.section);
+        const button = byId('topicFavorite');
+        button.textContent = favorite ? '★' : '☆';
+        button.setAttribute('aria-pressed', String(favorite));
+        button.setAttribute('aria-label', favorite ? 'Убрать тему из избранного' : 'Добавить тему в избранное');
+        button.title = button.getAttribute('aria-label');
+      }
+
+      function renderTopicReader() {
+        const query = lower(byId('topicSearch').value.trim());
+        const tabs = byId('topicBlocks'), body = byId('topicBody');
+        const blocks = matchingGuideBlocks(topicReader.section, query);
+        const active = blocks.find(block => block.index === topicReader.block) || blocks[0];
+        tabs.hidden = blocks.length < 2;
+        if (!active) {
+          tabs.replaceChildren();
+          body.innerHTML = '<div class="empty-state">В этой теме ничего не найдено.</div>';
+          return;
+        }
+        if (topicReader.block !== active.index) topicReader.entry = 0;
+        topicReader.block = active.index;
+        tabs.innerHTML = blocks.map(block => `<button type="button" data-topic-block="${block.index}" aria-pressed="${block === active}">${highlight(block.title, query)}</button>`).join('');
+        const heading = blocks.length < 2 && active.title !== 'Общее'
+          ? `<h3 class="topic-block-title">${highlight(active.title, query)}</h3>` : '';
+        if (active.type === 'pairs') {
+          body.innerHTML = heading + `<dl class="topic-pairs">${active.rows.map(([label, value]) => `<div><dt>${highlight(label, query)}</dt><dd>${highlight(value, query)}</dd></div>`).join('')}</dl>`;
+        } else if (active.type === 'items') {
+          body.innerHTML = heading + `<ul class="topic-notes">${active.rows.map(row => `<li>${highlight(row, query)}</li>`).join('')}</ul>`;
+        } else {
+          topicReader.entry = Math.min(topicReader.entry, active.rows.length - 1);
+          const tile = active.rows[topicReader.entry];
+          body.innerHTML = heading + `<div class="topic-reading"><div class="topic-entries" aria-label="Записи подраздела">
+            ${active.rows.map((row, index) => `<button type="button" data-topic-entry="${index}" aria-pressed="${index === topicReader.entry}"><span>${highlight(row.n, query)}</span>${row.v ? `<small>${highlight(row.v, query)}</small>` : ''}</button>`).join('')}
+            </div>${renderTopicEntry(tile, query)}</div>`;
+        }
+      }
+
+      function renderTopicEntry(tile, query) {
+        const item = tileItem(tile), image = tileImage(tile);
         const rows = (tile.rows || []).slice();
         if (item) {
-          // Свои строки таблицы важнее — из каталога добираем только то, чего ещё нет.
-          const known = new Set(rows.map(([label]) => lower(label).split(' ')[0]));
-          const add = (label, value) => { if (!known.has(lower(label).split(' ')[0])) rows.push([label, value]); };
-          if (item.weight) add('Вес', `${(item.weight / 1000).toLocaleString('ru-RU')} кг`);
+          const add = (label, value) => {
+            if (!rows.some(([key]) => lower(key).startsWith(lower(label).split(' ')[0]))) rows.push([label, value]);
+          };
+          if (item.weight) add('Вес', itemWeight(item));
           if (item.w && item.h) add('Место в инвентаре', `${item.w}×${item.h}`);
-          if (item.market && item.market.avg) add('Средняя цена рынка', `${num(item.market.avg)}$`);
+          if (item.market?.avg) add('Средняя цена рынка', `${num(item.market.avg)}$`);
         }
-        byId('guideModalRows').innerHTML = rows.map(([label, value]) =>
-          `<div><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join('');
-        showDialog(byId('guideModal'));
+        const categories = item?.cats || [];
+        const sources = (item?.sources || []).slice(0, 4);
+        const description = tile.desc || item?.desc || item?.info || '';
+        return `<section class="topic-detail">
+          ${image ? `<img class="topic-image${tile.shot ? ' shot' : ''}" src="${esc(image)}" alt="" onerror="this.remove()">` : ''}
+          <h4>${highlight(tile.n, query)}</h4>
+          ${tile.origin ? `<div class="topic-origin">${highlight(tile.origin, query)}</div>` : ''}
+          ${categories.length || sources.length ? `<div class="topic-tags">${categories.map(label => `<span class="tag cat">${esc(label)}</span>`).join('')}${sources.map(label => `<span class="tag src">${esc(label)}</span>`).join('')}</div>` : ''}
+          ${description ? `<p>${highlight(description, query)}</p>` : ''}
+          ${rows.length ? `<dl class="topic-pairs">${rows.map(([label, value]) => `<div><dt>${highlight(label, query)}</dt><dd>${highlight(value, query)}</dd></div>`).join('')}</dl>` : ''}
+          </section>`;
+      }
+
+      function closeTopicReader() {
+        const { section, favoriteChanged } = topicReader;
+        dismissDialog(byId('topicModal'));
+        topicReader = null;
+        if (favoriteChanged) {
+          const surface = byId('content'), top = surface.scrollTop;
+          renderGuide();
+          surface.scrollTop = top;
+          const card = [...byId('guideList').querySelectorAll('[data-guide]')].find(item => item.dataset.guide === section.key);
+          (card?.querySelector('[data-open-topic]') || byId('topProxy').querySelector('[data-proxy="guideFavoritesFilter"]'))?.focus({preventScroll:true});
+        }
       }
 
       function closeGuideModal() {
@@ -4611,8 +4695,9 @@
         }
       });
       document.addEventListener('keydown', event => {
-        const search = byId('globalSearch');
-        if (event.ctrlKey && event.key.toLowerCase() === 'f' && !search.disabled && !search.closest('[inert]') && !document.querySelector('.modal-backdrop.open')) {
+        const search = byId(topicReader ? 'topicSearch' : 'globalSearch');
+        if (event.ctrlKey && event.key.toLowerCase() === 'f' && !search.disabled && !search.closest('[inert]') &&
+            (topicReader || !document.querySelector('.modal-backdrop.open'))) {
           event.preventDefault();
           search.focus();
           search.select();
@@ -4649,11 +4734,49 @@
       byId('rulesCollapse').onclick = () => document.querySelectorAll('.rule-doc').forEach(d => d.classList.remove('open'));
       byId('guideSearch').addEventListener('input', renderGuide);
       byId('guideFavoritesFilter').onclick = () => { guideFavoritesOnly = !guideFavoritesOnly; renderGuide(); };
-      byId('guideCollapse').onclick = () => {
-        guideOpen.clear();
-        byId('guideSearch').value = '';
-        renderGuide();
+      byId('guideList').addEventListener('click', event => {
+        const card = event.target.closest('[data-guide]');
+        if (!card) return;
+        if (event.target.closest('[data-open-topic]')) openGuideTopic(card.dataset.guide);
+        else if (event.target.closest('[data-guide-favorite]')) {
+          toggleGuideFavorite(card.dataset.guide);
+          const surface = byId('content'), top = surface.scrollTop;
+          renderGuide();
+          surface.scrollTop = top;
+          const refreshed = [...byId('guideList').querySelectorAll('[data-guide]')].find(item => item.dataset.guide === card.dataset.guide);
+          (refreshed?.querySelector('[data-guide-favorite]') || byId('topProxy').querySelector('[data-proxy="guideFavoritesFilter"]'))?.focus({preventScroll:true});
+        }
+      });
+      byId('topicClose').onclick = closeTopicReader;
+      byId('topicModal').addEventListener('pointerdown', event => { if (event.target === byId('topicModal')) closeTopicReader(); });
+      byId('topicFavorite').onclick = () => {
+        toggleGuideFavorite(topicReader.section.key);
+        topicReader.favoriteChanged = true;
+        renderTopicFavorite();
       };
+      byId('topicSearch').addEventListener('input', () => {
+        topicReader.entry = 0;
+        renderTopicReader();
+        byId('topicBody').scrollTop = 0;
+      });
+      byId('topicBlocks').addEventListener('click', event => {
+        const button = event.target.closest('[data-topic-block]');
+        if (!button) return;
+        topicReader.block = Number(button.dataset.topicBlock);
+        topicReader.entry = 0;
+        renderTopicReader();
+        byId('topicBody').scrollTop = 0;
+        byId('topicBlocks').querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+      });
+      byId('topicBody').addEventListener('click', event => {
+        const button = event.target.closest('[data-topic-entry]');
+        if (!button) return;
+        const offset = byId('topicBody').querySelector('.topic-entries').scrollTop;
+        topicReader.entry = Number(button.dataset.topicEntry);
+        renderTopicReader();
+        byId('topicBody').querySelector('.topic-entries').scrollTop = offset;
+        byId('topicBody').querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+      });
       byId('guideModalClose').onclick = closeGuideModal;
       byId('guideModal').addEventListener('pointerdown', event => { if (event.target === byId('guideModal')) closeGuideModal(); });
       byId('reloadTriggers').onclick = () => { send({ cmd:'reloadTriggers' }); toast('Файл триггеров перечитан'); };
@@ -4976,7 +5099,8 @@
       });
       window.addEventListener('keydown', e => {
         if (hotkeyCapturing) return;
-        if (e.ctrlKey && e.key.toLowerCase()==='e') { e.preventDefault(); openView('triggers'); }
+        if (e.key==='Escape' && topicReader) { closeTopicReader(); return; }
+        if (e.ctrlKey && e.key.toLowerCase()==='e' && !document.querySelector('.modal-backdrop.open')) { e.preventDefault(); openView('triggers'); }
         if (e.key==='Escape' && byId('guideModal').classList.contains('open')) { closeGuideModal(); return; }
         if (e.key==='Escape' && byId('updateModal').classList.contains('open')) { closeUpdateModal(); return; }
         if (e.key==='Escape' && byId('triggerModal').classList.contains('open')) { closeTriggerModal(); return; }
