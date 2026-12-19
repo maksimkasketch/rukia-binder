@@ -4461,10 +4461,11 @@
         return guideFavorites.has(key);
       }
 
-      // Разделы из data/guide.json (таблицы fletcher-wiki) идут следом за встроенной памяткой.
       function baseSections() {
         const extra = catalog.guide && Array.isArray(catalog.guide.sections) ? catalog.guide.sections : [];
-        return GUIDE.concat(extra);
+        const byKey = new Map(GUIDE.map(section => [section.key, section]));
+        for (const section of extra) byKey.set(section.key, section);
+        return Array.from(byKey.values());
       }
 
       function guideSections() {

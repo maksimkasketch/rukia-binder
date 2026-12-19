@@ -179,6 +179,23 @@ async function main() {
             assert.equal(await buttons.last().getAttribute('aria-pressed'), 'true');
             await page.keyboard.press('Escape');
         }
+
+        for (const [key, query] of [
+            ['faqState', 'детектора лжи'],
+            ['faqCrime', 'покинуть территорию'],
+            ['faqSituations', 'Сейв друга'],
+            ['faqMechanics', 'стартовых наборов'],
+            ['faqModeration', 'отделам'],
+            ['faqTimingAndCooking', 'мясо зайца'],
+        ]) {
+            await page.locator('#globalSearch').fill(query);
+            await page.locator(`[data-guide="${key}"] [data-open-topic]`).click();
+            await page.locator('#topicModal[aria-hidden="false"]').waitFor();
+            const body = await page.locator('#topicBody').textContent();
+            assert(body.toLowerCase().includes(query.toLowerCase()), `Search match missing in ${key}`);
+            await page.keyboard.press('Escape');
+        }
+        await page.locator('#globalSearch').fill('');
         assert.deepEqual(errors, []);
 
         const themePreview = await context.newPage();

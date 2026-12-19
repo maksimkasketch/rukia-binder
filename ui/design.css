@@ -387,6 +387,7 @@ body.hud {
 .topic-pairs dd { margin: 0; font-weight: 600; color: var(--ink); }
 .topic-pairs :is(dt,dd) { overflow-wrap: anywhere; }
 .topic-notes { margin: 0; padding-left: 19px; }
+.topic-notes li { overflow-wrap: anywhere; white-space: pre-line; }
 .topic-notes li + li { margin-top: 8px; }
 .topic-reading { display: grid; grid-template-columns: minmax(150px, .7fr) minmax(0, 1.3fr); gap: 10px; align-items: start; }
 .topic-entries { display: grid; gap: 3px; max-height: min(290px, 36dvh); padding: 5px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); scrollbar-width: thin; }
