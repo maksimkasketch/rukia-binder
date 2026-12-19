@@ -3785,19 +3785,24 @@ TriggerFired(item, *) {
     replacement := StrReplace(replacement, "%gadis%", G_GaDiscord)
     replacement := StrReplace(replacement, "%zgadis%", G_ZgaDiscord)
     isReport := InStr(replacement, "{rep}", false) > 0
-    SendReplacement(replacement)
-    RecordActivation(item, isReport)
+    if SendReplacement(replacement)
+        RecordActivation(item, isReport)
 }
 SendReplacement(text) {
     ; Hotstrings send text without taking ownership of the user's clipboard.
+    target := WinExist("A")
+    if !target
+        return false
     text := RegExReplace(text, "i)\{rep\}")
     text := RegExReplace(text, "i)\{space\}", " ")
     text := StrReplace(text, "{!}", "!")
     pattern := "i)\{(enter|left\s+(\d+))\}|(`r`n|[`r`n`t])"
     pos := 1
     while RegExMatch(text, pattern, &marker, pos) {
-        if marker.Pos > pos
-            SendLiteralText(SubStr(text, pos, marker.Pos - pos))
+        if marker.Pos > pos && !SendLiteralText(SubStr(text, pos, marker.Pos - pos), target)
+            return false
+        if !WinActive("ahk_id " target)
+            return false
         if marker[1] = "enter"
             Send("{Enter}")
         else if marker[2] != "" {
@@ -3809,16 +3814,17 @@ SendReplacement(text) {
             SendInput(marker[3] = "`t" ? "{U+0009}" : "{U+000A}")
         pos := marker.Pos + marker.Len
     }
-    if pos <= StrLen(text)
-        SendLiteralText(SubStr(text, pos))
+    return pos > StrLen(text) || SendLiteralText(SubStr(text, pos), target)
 }
-SendLiteralText(text) {
+SendLiteralText(text, target) {
     total := StrLen(text)
     ; Large custom templates can outrun the client even when SendInput accepts a batch.
     chunkSize := total > 2000 ? 160 : 500
     pause := total > 2000 ? 35 : 15
     pos := 1
     while pos <= total {
+        if !WinActive("ahk_id " target)
+            return false
         length := Min(chunkSize, total - pos + 1)
         if pos + length <= total {
             ; Keep UTF-16 surrogate pairs together at the batch boundary.
@@ -3831,6 +3837,7 @@ SendLiteralText(text) {
         if pos <= total
             Sleep(pause)
     }
+    return true
 }
 CopyToClipboard(sender, id, text) {
     if !RegExMatch(id, "^\d{1,12}$")

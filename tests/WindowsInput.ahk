@@ -27,7 +27,8 @@ try {
 
     field.Value := ""
     longText := RepeatText("а", 159) "🎮" RepeatText(" длинный шаблон", 418)
-    SendReplacement(longText)
+    if !SendReplacement(longText)
+        throw Error("The input test lost foreground focus during the long template")
     AssertClipboard(before, testClipboard)
     WaitForValue(field, longText)
     AssertClipboard(before, testClipboard)
