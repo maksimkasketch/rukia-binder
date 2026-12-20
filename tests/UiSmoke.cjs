@@ -128,6 +128,12 @@ async function main() {
                     await page.locator(`[data-view="${name}"]`).click();
                 }
                 await checkView(page, name);
+                if (name === 'info') {
+                    await page.locator('[data-guide="contraband"]').waitFor();
+                    const heights = await page.locator('#guideList .guide-card').evaluateAll(cards =>
+                        cards.map(card => card.getBoundingClientRect().height));
+                    assert(Math.max(...heights) - Math.min(...heights) < 1, `Guide cards differ in height at ${width}px`);
+                }
                 if (name === 'home' && width > 1100) {
                     const report = await page.locator('.hud-report').boundingBox();
                     const journal = await page.locator('.hud-log').boundingBox();
