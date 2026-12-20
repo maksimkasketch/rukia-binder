@@ -49,7 +49,7 @@ $arguments = "/in `"$entrypoint`" /out `"$output`" /base `"$base`" /compress 0 /
 $build = Start-Process $compiler -ArgumentList $arguments -WorkingDirectory $root -Wait -PassThru -NoNewWindow
 if ($build.ExitCode -ne 0 -or !(Test-Path -LiteralPath $output)) { throw 'Ahk2Exe compilation failed.' }
 $version = (Get-Item -LiteralPath $output).VersionInfo.ProductVersion
-if ($version -ne '3.30.0.0') { throw "Unexpected product version: $version" }
+if ($version -ne '3.31.0.0') { throw "Unexpected product version: $version" }
 $hash = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  RukiaBinder.exe" | Set-Content -LiteralPath "$output.sha256" -Encoding ascii
 Write-Output "Rukia Binder $version built at $output"
