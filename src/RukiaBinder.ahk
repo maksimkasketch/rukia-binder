@@ -2430,12 +2430,16 @@ A_TrayMenu.ClickCount := 1
 A_IconTip := "Rukia Binder — F8 открыть"
 }
 ShowBinder() {
-global G_Gui
-if DllCall("IsIconic", "ptr", G_Gui.Hwnd)
+global G_Gui, G_Core
+minimized := DllCall("IsIconic", "ptr", G_Gui.Hwnd)
+reopened := minimized || !DllCall("IsWindowVisible", "ptr", G_Gui.Hwnd)
+if minimized
 DllCall("ShowWindow", "ptr", G_Gui.Hwnd, "int", 9)
 else
 G_Gui.Show()
 WinActivate("ahk_id " G_Gui.Hwnd)
+if reopened && G_Core
+try G_Core.PostWebMessageAsString('{"type":"windowShown"}')
 if !G_UpdatePoll.last || UpdateClock() - G_UpdatePoll.last >= 60000
 ScheduleUpdateCheck(250)
 }

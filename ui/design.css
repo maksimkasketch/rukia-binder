@@ -173,12 +173,16 @@ body.hud {
 .report-history-head h3 { margin: 0; font: 600 13px/1.35 var(--font-ui); color: var(--muted); }
 .report-history-head strong { display: block; margin-top: 2px; font: 650 28px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
 .report-history-head > span { color: var(--muted); font-size: 12px; }
-.report-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(3px, .7vw, 8px); margin: 11px 0 0; padding: 0; list-style: none; }
-.report-day { min-width: 0; display: grid; align-content: center; gap: 3px; min-height: 49px; padding: 5px 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); text-align: center; }
+.report-trend { display: block; width: 100%; height: 75px; margin-top: 6px; overflow: visible; }
+.report-trend polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.report-trend circle { fill: var(--paper); stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.report-trend circle.today { fill: var(--accent); }
+.report-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 3px 0 0; padding: 0; list-style: none; }
+.report-day { min-width: 0; display: grid; gap: 3px; text-align: center; }
 .report-day time { color: var(--muted); font: 550 11px/1.25 var(--font-ui); text-transform: uppercase; }
 .report-day strong { font: 600 clamp(11px, 1.4vw, 15px)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.report-day:has([aria-current]) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, var(--paper)); }
 .report-day:has([aria-current]) time { color: var(--accent); }
+.report-day:has([aria-current]) strong { text-decoration: underline; text-underline-offset: 3px; }
 .hud-mini { margin: 0; border: 0; border-top: 1px solid var(--line); background: var(--line); }
 .hud-mini > div { background: color-mix(in srgb, var(--paper), var(--bg) 26%); padding: 11px 15px; }
 .hud-mini span, .hud-mini small { text-transform: none; letter-spacing: 0; font: 500 11px/1.4 var(--font-ui); color: var(--muted); }

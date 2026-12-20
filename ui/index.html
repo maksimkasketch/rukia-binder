@@ -241,12 +241,11 @@
     #lineChart:focus-visible { outline: 1px solid rgba(var(--accent-rgb),.48); outline-offset: -3px; border-radius: 9px; }
     .grid-line { stroke: #252525; stroke-width: 1; shape-rendering: crispEdges; }
     .axis-label { fill: #5a5a5a; font-size: 9px; }
-    .line-path { fill: none; stroke: var(--accent-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 5px 9px rgba(var(--accent-rgb),.22)); transition: stroke-dashoffset .75s cubic-bezier(.2,.75,.15,1); }
+    .line-path { fill: none; stroke: var(--accent-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 5px 9px rgba(var(--accent-rgb),.22)); }
     .area-path { fill: rgba(var(--accent-rgb),.3); }
-    .point { fill: #111111; stroke: var(--accent); stroke-width: 2; opacity: 0; animation: pointIn .25s ease forwards; }
+    .point { fill: var(--paper); stroke: var(--accent); stroke-width: 2; }
     .chart-guide { stroke: rgba(255,255,255,.2); stroke-width: 1; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
     .chart-hover-point { fill: var(--accent); stroke: white; stroke-width: 2.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 7px rgba(var(--accent-rgb),.62)); }
-    @keyframes pointIn { to { opacity: 1; } }
     .chart-empty { position: absolute; inset: 0; display: none; place-items: center; color: #5b5b5b; font-size: 11px; text-align: center; pointer-events: none; }
     .chart-empty.show { display: grid; }
     .chart-tooltip {
@@ -1748,6 +1747,10 @@
                 <div><h3 id="homeWeekTitle">Репорты за 7 дней</h3><strong id="homeWeekTotal">0</strong></div>
                 <span id="homeWeekRange"></span>
               </div>
+              <svg class="report-trend" viewBox="0 0 700 88" preserveAspectRatio="none" aria-hidden="true">
+                <line class="grid-line" x1="50" y1="79" x2="650" y2="79"/>
+                <g id="homeTrendSeries"></g>
+              </svg>
               <ul class="report-days" id="homeWeek"></ul>
             </section>
             <div class="hud-mini">
@@ -1825,9 +1828,9 @@
           </div>
 
           <article class="card chart-card">
-            <div class="chart-head"><div class="chart-title">Закрытые репорты</div><div class="chart-total" id="chartTotal">Всего: 0</div><div class="chart-legend">Репорты</div></div>
+            <div class="chart-head"><div class="chart-title">Закрытые репорты</div><div class="chart-total">Всего: <span id="chartTotal">0</span></div><div class="chart-legend">Репорты</div></div>
             <div class="chart-wrap" id="chartWrap">
-              <svg id="lineChart" viewBox="0 0 980 320" preserveAspectRatio="none" role="img" tabindex="0" aria-label="График закрытых репортов. Наведите курсор или используйте стрелки влево и вправо, чтобы узнать значение за день." aria-describedby="chartTooltip"></svg>
+              <svg id="lineChart" viewBox="0 0 980 320" preserveAspectRatio="none" role="img" tabindex="0" aria-label="График закрытых репортов. Наведите курсор или используйте стрелки влево и вправо, чтобы узнать значение за день." aria-describedby="chartTooltip"><g id="chartAxes"></g><g id="statsTrendSeries"></g></svg>
               <div class="chart-tooltip" id="chartTooltip" role="status" aria-live="polite" aria-hidden="true"><span id="chartTooltipDate">—</span><strong id="chartTooltipValue">0 репортов</strong></div>
               <div class="chart-empty" id="chartEmpty">Пока нет репортов.<br>Линия начнёт расти вместе с вашей статистикой.</div>
             </div>
@@ -2336,6 +2339,9 @@
       let itemCategory = 'Все', itemLimit = 60, ruleDoc = 'Все', weekDirty = false, zonesLoaded = false;
       let chartModel = { data: [], points: [], width: 980, height: 320, pad: { l:45, r:20, t:28, b:39 } };
       let chartHoverIndex = -1;
+      let reportEntrance = null, hasReportState = false;
+      const reportCountFormats = [0, 1].map(maximumFractionDigits => new Intl.NumberFormat('ru-RU', { maximumFractionDigits }));
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
       let hotkeyCapturing = false, hotkeyCaptureTarget = '';
       let overlaySizeDraft = null;
       let customBoard = loadCustomBoard(), customDragId = '', customArrange = false, customQuery = '';
@@ -2907,6 +2913,8 @@
 
       function openView(name) {
         if (!name || !byId(`view-${name}`)) return;
+        const changed = currentView !== name;
+        if (changed) stopReportEntrance();
         setNavigation(false);
         currentView = name;
         hideTunePanel();
@@ -2922,7 +2930,8 @@
         renderBreadcrumb();
         renderTopBar();
         byId('content').scrollTop = 0;
-        if (name === 'stats') requestAnimationFrame(renderChart);
+        if (name === 'stats') renderChart();
+        if (changed) playReportEntrance(name);
         if (name === 'zones') loadZones(false);
       }
 
@@ -2981,7 +2990,12 @@
           return;
         }
         if (payload.type === 'windowHidden') {
+          stopReportEntrance();
           byId('tuneSection').hidden = true;
+          return;
+        }
+        if (payload.type === 'windowShown') {
+          playReportEntrance(currentView);
           return;
         }
         if (payload.type === 'systemResult') {
@@ -2994,6 +3008,10 @@
         if (!payload.triggers) state.triggers = keepTriggers;
         state.triggerCount = payload.triggerCount ?? state.triggers.length;
         renderAll();
+        if (!hasReportState && payload.today) {
+          hasReportState = true;
+          playReportEntrance(currentView);
+        }
       }
 
       function applyRefresh(payload) {
@@ -3851,6 +3869,54 @@
       /* -------------------------------------------------------- отрисовка --- */
 
       // Главная: короткая сводка сверху и два живых списка снизу.
+      function paintReportCount(node, progress) {
+        const format = reportCountFormats[Number(node.dataset.reportPrecision)];
+        const text = format.format(Number(node.dataset.reportCount) * progress);
+        if (node.textContent !== text) node.textContent = text;
+      }
+
+      function setReportCount(node, value, precision = 0) {
+        node.dataset.reportCount = Number(value || 0);
+        node.dataset.reportPrecision = precision;
+        paintReportCount(node, reportEntrance && node.closest('.view.active') ? reportEntrance.progress : 1);
+      }
+
+      function stopReportEntrance() {
+        if (!reportEntrance) return;
+        cancelAnimationFrame(reportEntrance.frame);
+        reportEntrance.reveal.cancel();
+        reportEntrance.view.querySelectorAll('[data-report-count]').forEach(node => paintReportCount(node, 1));
+        reportEntrance = null;
+      }
+
+      function playReportEntrance(name) {
+        if (name !== 'home' && name !== 'stats') return;
+        stopReportEntrance();
+        if (reducedMotion.matches || interfaceMode === 'lite') return;
+        const view = byId(`view-${name}`);
+        const series = byId(name === 'home' ? 'homeTrendSeries' : 'statsTrendSeries');
+        const reveal = series.animate(
+          [{ clipPath:'inset(0 100% 0 0)' }, { clipPath:'inset(0)' }],
+          { duration:680, easing:'cubic-bezier(.25,.65,.3,1)' }
+        );
+        const entrance = { view, reveal, progress:0, frame:0 };
+        reportEntrance = entrance;
+        const paint = () => view.querySelectorAll('[data-report-count]').forEach(node => paintReportCount(node, entrance.progress));
+        paint();
+        const start = performance.now();
+        const tick = time => {
+          const age = Math.max(0, time - start);
+          const progress = 1 - (1 - Math.min(1, age / 480)) ** 3;
+          if (progress !== entrance.progress) {
+            entrance.progress = progress;
+            paint();
+          }
+          if (age < 680) entrance.frame = requestAnimationFrame(tick);
+          else reportEntrance = null;
+        };
+        entrance.frame = requestAnimationFrame(tick);
+      }
+
       function renderHomeWeek(todayReports) {
         const today = new Date();
         const weekdayFormat = new Intl.DateTimeFormat('ru-RU', { weekday:'short' });
@@ -3861,12 +3927,22 @@
           const isToday = index === 6;
           return { date, key, value: isToday ? Number(todayReports || 0) : reportsForDate(key), isToday };
         });
-        byId('homeWeekTotal').textContent = num(days.reduce((sum, day) => sum + day.value, 0));
+        setReportCount(byId('homeWeekTotal'), days.reduce((sum, day) => sum + day.value, 0));
         byId('homeWeekRange').textContent = rangeFormat.formatRange(days[0].date, today);
-        byId('homeWeek').innerHTML = days.map(day => `<li class="report-day">
-          <time datetime="${day.key}"${day.isToday ? ' aria-current="date"' : ''} title="${esc(rangeFormat.format(day.date))}">${esc(weekdayFormat.format(day.date))}</time>
-          <strong>${num(day.value)}</strong>
-        </li>`).join('');
+        const week = byId('homeWeek');
+        if (week.dataset.endDate !== days[6].key) {
+          week.dataset.endDate = days[6].key;
+          week.innerHTML = days.map(day => `<li class="report-day">
+            <time datetime="${day.key}"${day.isToday ? ' aria-current="date"' : ''} title="${esc(rangeFormat.format(day.date))}">${esc(weekdayFormat.format(day.date))}</time>
+            <strong></strong>
+          </li>`).join('');
+        }
+        week.querySelectorAll('strong').forEach((node, index) => setReportCount(node, days[index].value));
+        const max = Math.max(1, ...days.map(day => day.value));
+        const points = days.map((day, index) => [50 + index * 100, 79 - day.value / max * 67]);
+        byId('homeTrendSeries').innerHTML = `<polyline points="${points.map(point => point.join(',')).join(' ')}"/>${
+          points.map(([x, y], index) => `<circle${days[index].isToday ? ' class="today"' : ''} cx="${x}" cy="${y}" r="${days[index].isToday ? 5 : 3.5}"/>`).join('')
+        }`;
       }
 
       function renderHomeBlocks(today, total) {
@@ -3874,11 +3950,11 @@
         const sum = window.reduce((acc, day) => acc + Number(day.reports || 0), 0);
         const average = window.length ? Math.round(sum / window.length) : 0;
         const goal = goalForDate();
-        byId('tileTriggers').textContent = num(state.triggerCount);
+        setReportCount(byId('tileTriggers'), state.triggerCount);
         byId('tileToday').textContent = num(today.reports);
         byId('tileTodayNote').textContent = `цель ${num(goal)}`;
-        byId('tileTotal').textContent = num(total.reports);
-        byId('tileAverage').textContent = num(average);
+        setReportCount(byId('tileTotal'), total.reports);
+        setReportCount(byId('tileAverage'), average);
         byId('tileAverageNote').textContent = window.length ? `за ${countWord(window.length, ['день', 'дня', 'дней'])}` : 'данных пока нет';
         renderHomeWeek(today.reports);
 
@@ -3908,8 +3984,8 @@
         byId('sidebarEngine').classList.toggle('enabled', enabled);
         byId('sidebarEngineLabel').textContent = enabled ? 'Триггеры включены' : 'Триггеры на паузе';
 
-        byId('todayReports').textContent = num(today.reports);
-        byId('totalReports').textContent = num(total.reports);
+        setReportCount(byId('todayReports'), today.reports);
+        setReportCount(byId('totalReports'), total.reports);
         byId('todayDate').textContent = new Intl.DateTimeFormat('ru-RU', { day:'numeric', month:'long' }).format(new Date());
         renderHomeBlocks(today, total);
 
@@ -3920,9 +3996,10 @@
 
         const selected = (state.daily || []).slice(-range), sum = selected.reduce((a,d) => a + Number(d.reports || 0), 0);
         const best = selected.reduce((acc,d) => Number(d.reports || 0) > Number(acc.reports || 0) ? d : acc, { reports: 0 });
-        byId('averageReports').textContent = selected.length ? (sum / selected.length).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : '0';
-        byId('bestDay').textContent = num(best.reports); byId('bestDayDate').textContent = best.date ? formatDate(best.date) : 'пока нет данных';
-        byId('goalDays').textContent = num(selected.filter(d => Number(d.reports || 0) >= goalForDate(d.date)).length);
+        setReportCount(byId('averageReports'), selected.length ? sum / selected.length : 0, 1);
+        setReportCount(byId('bestDay'), best.reports);
+        byId('bestDayDate').textContent = best.date ? formatDate(best.date) : 'пока нет данных';
+        setReportCount(byId('goalDays'), selected.filter(d => Number(d.reports || 0) >= goalForDate(d.date)).length);
 
         const settings = state.settings || {};
         if (document.activeElement !== byId('discordInput')) byId('discordInput').value = settings.discord || '';
@@ -4020,7 +4097,7 @@
       }
 
       function renderChart() {
-        const svg = byId('lineChart'), data = (state.daily || []).slice(-range), W = 980, H = 320, pad = { l:45, r:20, t:28, b:39 };
+        const data = (state.daily || []).slice(-range), W = 980, H = 320, pad = { l:45, r:20, t:28, b:39 };
         const values = data.map(d => Number(d.reports || 0)), maxValue = Math.max(5, ...values), roundedMax = Math.ceil(maxValue / 5) * 5;
         const xStep = data.length > 1 ? (W-pad.l-pad.r)/(data.length-1) : 0;
         const points = values.map((v,i) => [pad.l + i*xStep, pad.t + (H-pad.t-pad.b)*(1-v/roundedMax)]);
@@ -4028,15 +4105,16 @@
         for (let i=0;i<=4;i++) { const y = pad.t+(H-pad.t-pad.b)*i/4, label=Math.round(roundedMax*(1-i/4)); html += `<line class="grid-line" x1="${pad.l}" y1="${y}" x2="${W-pad.r}" y2="${y}"/><text class="axis-label" x="${pad.l-12}" y="${y+3}" text-anchor="end">${label}</text>`; }
         const every = range === 30 ? 5 : range === 14 ? 2 : 1;
         data.forEach((d,i) => { if (i%every===0 || i===data.length-1) html += `<text class="axis-label" x="${pad.l+i*xStep}" y="${H-13}" text-anchor="middle">${esc(d.label)}</text>`; });
+        byId('chartAxes').innerHTML = html;
+        html = '';
         const line = smoothPath(points), base = H-pad.b, area = points.length ? `${line} L ${points[points.length-1][0]} ${base} L ${points[0][0]} ${base} Z` : '';
         if (area) html += `<path class="area-path" d="${area}"/>`;
-        if (line) html += `<path class="line-path" pathLength="1" d="${line}" style="stroke-dasharray:1;stroke-dashoffset:1"/>`;
-        points.forEach((p,i) => { html += `<circle class="point" cx="${p[0]}" cy="${p[1]}" r="3.5" style="animation-delay:${Math.min(.55,i*.035)}s"><title>${esc(data[i].label)}: ${countWord(values[i], ['репорт', 'репорта', 'репортов'])}</title></circle>`; });
-        svg.innerHTML = html;
+        if (line) html += `<path class="line-path" d="${line}"/>`;
+        points.forEach((p,i) => { html += `<circle class="point" cx="${p[0]}" cy="${p[1]}" r="3.5"><title>${esc(data[i].label)}: ${countWord(values[i], ['репорт', 'репорта', 'репортов'])}</title></circle>`; });
+        byId('statsTrendSeries').innerHTML = html;
         chartModel = { data, values, points, width: W, height: H, pad };
         hideChartTooltip();
-        requestAnimationFrame(() => requestAnimationFrame(() => { const path = svg.querySelector('.line-path'); if (path) path.style.strokeDashoffset = '0'; }));
-        const total = values.reduce((a,b)=>a+b,0); byId('chartTotal').textContent = `Всего: ${num(total)}`;
+        setReportCount(byId('chartTotal'), values.reduce((sum, value) => sum + value, 0));
         byId('chartEmpty').classList.toggle('show', values.every(v => v === 0));
       }
 
@@ -5097,7 +5175,15 @@
         renderAll();
         toast('Настройки сохранены');
       };
-      byId('rangeTabs').querySelectorAll('button').forEach(btn => btn.onclick = () => { range = Number(btn.dataset.range); byId('rangeTabs').querySelectorAll('button').forEach(b => b.classList.toggle('active', b===btn)); renderAll(); });
+      byId('rangeTabs').querySelectorAll('button').forEach(button => button.onclick = () => {
+        const next = Number(button.dataset.range);
+        if (range === next) return;
+        range = next;
+        byId('rangeTabs').querySelectorAll('button').forEach(tab => tab.classList.toggle('active', tab === button));
+        renderAll();
+        playReportEntrance('stats');
+      });
+      reducedMotion.addEventListener('change', event => { if (event.matches) stopReportEntrance(); });
       byId('lineChart').addEventListener('pointermove', event => {
         const index = chartIndexFromPointer(event);
         if (index >= 0) showChartTooltip(index);

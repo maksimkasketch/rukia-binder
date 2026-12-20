@@ -86,6 +86,38 @@ async function main() {
         assert.equal(await page.locator('#homeWeekTotal').textContent(), '280');
         assert.deepEqual(await page.locator('#homeWeek strong').allTextContents(), ['69', '48', '48', '39', '0', '54', '22']);
         assert.equal(await page.locator('#homeWeek li:last-child time').getAttribute('aria-current'), 'date');
+        assert.equal(await page.locator('#homeTrendSeries circle').count(), 7);
+        assert.equal(await page.locator('#homeTrendSeries').evaluate(series => series.getAnimations().length), 0);
+
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        for (const [view, series, counter, total] of [
+            ['stats', '#statsTrendSeries', '#chartTotal', '358'],
+            ['home', '#homeTrendSeries', '#homeWeekTotal', '280'],
+        ]) {
+            const result = await page.evaluate(async ({ view, series, counter }) => {
+                const count = document.querySelector(counter);
+                const graph = document.querySelector(series);
+                const frames = [];
+                const observer = new MutationObserver(() => frames.push(Number(count.textContent)));
+                observer.observe(count, { childList: true });
+                document.querySelector(`[data-view="${view}"]`).click();
+                const [reveal] = graph.getAnimations();
+                const start = count.textContent;
+                window.deliver({ type: 'stats', enabled: 0 });
+                const preserved = Boolean(reveal && reveal === graph.getAnimations()[0]);
+                await reveal?.finished;
+                observer.disconnect();
+                return { start, preserved, frames };
+            }, { view, series, counter });
+            assert.equal(result.start, '0', `Initial count in ${view}`);
+            assert.equal(result.preserved, true, 'A stats update restarted the chart');
+            assert(result.frames.some(value => value > 0 && value < Number(total)),
+                `No intermediate count in ${view}: ${result.frames.join(', ')}`);
+            await page.waitForFunction(({ counter, total, series }) =>
+                document.querySelector(counter).textContent === total && !document.querySelector(series).getAnimations().length,
+            { counter, total, series });
+        }
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         for (const [width, height] of [[1440, 900], [1220, 790], [930, 620], [720, 520], [560, 400]]) {
             await page.setViewportSize({ width, height });
             for (const name of pages) {
