@@ -1423,12 +1423,6 @@
     body.hud .hud-progress { margin-top: 16px; }
     body.hud .hud-report-meta { display: flex; justify-content: space-between; margin-top: 8px; font-family: var(--hud-mono); font-size: 11.5px; color: var(--muted); }
     body.hud .hud-report-meta #goalPercent { color: var(--ink); }
-    body.hud .hud-week { flex: 1; min-height: 150px; display: flex; align-items: flex-end; gap: 10px; margin-top: 24px; }
-    body.hud .hud-day { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 7px; }
-    body.hud .hud-day i { display: block; width: 100%; background: var(--surface-2); }
-    body.hud .hud-day.today i { background: var(--accent); }
-    body.hud .hud-day span, body.hud .hud-day em { font-family: var(--hud-mono); font-style: normal; font-size: 10.5px; color: var(--muted); }
-    body.hud .hud-day.today em { color: var(--ink); }
     body.hud .hud-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin-top: 18px; background: var(--paper-line); border: 1px solid var(--paper-line); }
     body.hud .hud-mini > div { display: flex; flex-direction: column; gap: 4px; padding: 11px 12px; background: var(--paper); }
     body.hud .hud-mini span { font-family: var(--hud-mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -1749,10 +1743,13 @@
               <div class="progress hud-progress"><i id="goalProgress"></i></div>
               <div class="hud-report-meta"><span id="goalPercent">0%</span><span id="goalRemaining">Осталось 250</span></div>
             </div>
-            <div class="report-history">
-              <div class="card-label">Последние 7 дней</div>
-              <div class="hud-week" id="homeWeek" aria-label="Репорты за последние 7 дней"></div>
-            </div>
+            <section class="report-history" aria-labelledby="homeWeekTitle">
+              <div class="report-history-head">
+                <div><h3 id="homeWeekTitle">Репорты за 7 дней</h3><strong id="homeWeekTotal">0</strong></div>
+                <span id="homeWeekRange"></span>
+              </div>
+              <ul class="report-days" id="homeWeek"></ul>
+            </section>
             <div class="hud-mini">
               <div><span>Всего</span><b id="tileTotal">0</b></div>
               <div><span>В среднем</span><b id="tileAverage">0</b><small id="tileAverageNote"></small></div>
@@ -2150,11 +2147,27 @@
                     <section class="settings-section"><div class="settings-section-head"><div><h3>Горячие клавиши</h3><p>Быстрый доступ к окну биндера и меню поверх игры.</p></div></div><div class="key-list"><div class="key-row"><span>Открыть / скрыть биндер</span><kbd>F8</kbd></div><div class="key-row"><span>Быстрое меню</span><kbd id="settingsOverlayHotkey">F7</kbd></div></div></section>
                   </div>
                   <section class="settings-section" id="overlaySettingsSection">
-                    <div class="settings-section-head"><div><h3>Быстрое меню поверх игры</h3><p>Компактное окно с поиском, фильтрами правил, разделами и действиями. Его можно перетаскивать за верхнюю панель — положение запоминается.</p></div><span class="section-meta">Always on top</span></div>
+                    <div class="settings-section-head"><div><h3>Быстрое меню поверх игры</h3><p>Окно с поиском, фильтрами правил и быстрыми действиями. Перетащите его за верхнюю панель, чтобы изменить положение.</p></div></div>
+                    <fieldset class="overlay-sizes" id="overlaySizes">
+                      <legend>Размер окна</legend>
+                      <div class="overlay-size-options">
+                        <label class="overlay-size">
+                          <input type="radio" name="overlaySize" value="compact">
+                          <span><b>Компактный</b><small>500 × 340</small></span>
+                        </label>
+                        <label class="overlay-size">
+                          <input type="radio" name="overlaySize" value="normal" checked>
+                          <span><b>Обычный</b><small>620 × 410</small></span>
+                        </label>
+                        <label class="overlay-size">
+                          <input type="radio" name="overlaySize" value="large">
+                          <span><b>Большой</b><small>760 × 500</small></span>
+                        </label>
+                      </div>
+                    </fieldset>
                     <div class="settings-form-grid">
                       <div class="field"><label for="overlayHotkey">Клавиша открытия</label><input class="hotkey-box" id="overlayHotkey" readonly value="F7" aria-label="Клавиша быстрого меню"><div class="field-hint">Нажмите на поле, затем нужную клавишу или сочетание.</div></div>
-                      <div class="field"><label for="overlaySize">Размер окна</label><select id="overlaySize"><option value="compact">Компактный · 500×340</option><option value="normal" selected>Обычный · 620×410</option><option value="large">Большой · 760×500</option></select></div>
-                      <div class="field wide"><label for="overlayOpacity">Прозрачность · <span id="overlayOpacityValue">96%</span></label><input id="overlayOpacity" type="range" min="72" max="100" step="1" value="96"></div>
+                      <div class="field"><label for="overlayOpacity">Прозрачность · <span id="overlayOpacityValue">96%</span></label><input id="overlayOpacity" type="range" min="72" max="100" step="1" value="96"></div>
                     </div>
                     <div class="settings-actions"><button class="secondary-button" id="previewOverlay">Открыть меню</button><button class="primary-button" id="saveOverlaySettings">Сохранить настройки</button></div>
                   </section>
@@ -2324,6 +2337,7 @@
       let chartModel = { data: [], points: [], width: 980, height: 320, pad: { l:45, r:20, t:28, b:39 } };
       let chartHoverIndex = -1;
       let hotkeyCapturing = false, hotkeyCaptureTarget = '';
+      let overlaySizeDraft = null;
       let customBoard = loadCustomBoard(), customDragId = '', customArrange = false, customQuery = '';
       let ruleFavorites = new Set();
       try { ruleFavorites = new Set(JSON.parse(localStorage.getItem('rukia.ruleFavorites.v1') || '[]').map(String)); } catch (_) {}
@@ -3516,14 +3530,19 @@
         toast('Нормы по дням заполнены');
       }
 
+      function dayKey(date) {
+        const pad = number => String(number).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+      }
+
       function weekDates() {
         const now = new Date();
         const shift = (now.getDay() + 6) % 7; // понедельник — первый день
         const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - shift);
         return Array.from({ length: 7 }, (_, i) => {
           const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
-          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-          return { key, date: d, label: weekDayNames[i], short: `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}` };
+          const key = dayKey(d);
+          return { key, date: d, label: weekDayNames[i], short: `${key.slice(8)}.${key.slice(5, 7)}` };
         });
       }
 
@@ -3578,7 +3597,8 @@
         const hotkey = String(overlay.hotkey || 'F7');
         byId('settingsOverlayHotkey').textContent = hotkey;
         if (hotkeyCaptureTarget !== 'overlayHotkey') byId('overlayHotkey').value = hotkey;
-        if (document.activeElement !== byId('overlaySize')) byId('overlaySize').value = ['compact','large'].includes(overlay.size) ? overlay.size : 'normal';
+        const size = overlaySizeDraft || (['compact','large'].includes(overlay.size) ? overlay.size : 'normal');
+        byId('overlaySizes').querySelector(`input[value="${size}"]`).checked = true;
         if (document.activeElement !== byId('overlayOpacity')) byId('overlayOpacity').value = String(Math.max(72, Math.min(100, Number(overlay.opacity || 96))));
         byId('overlayOpacityValue').textContent = `${byId('overlayOpacity').value}%`;
       }
@@ -3587,11 +3607,12 @@
         const payload = {
           cmd:'setOverlaySettings',
           hotkey:byId('overlayHotkey').value || state.overlay?.hotkey || 'F7',
-          size:['compact','large'].includes(byId('overlaySize').value) ? byId('overlaySize').value : 'normal',
+          size:byId('overlaySizes').querySelector('input:checked').value,
           opacity:Math.max(72, Math.min(100, Number(byId('overlayOpacity').value || 96)))
         };
         state.overlay = Object.assign({}, state.overlay || {}, payload);
         delete state.overlay.cmd;
+        overlaySizeDraft = null;
         renderOverlaySettings();
         send(payload);
         if (showToast) toast('Настройки быстрого меню сохранены');
@@ -3830,24 +3851,22 @@
       /* -------------------------------------------------------- отрисовка --- */
 
       // Главная: короткая сводка сверху и два живых списка снизу.
-      // Столбики за последние 7 дней; сегодняшний подсвечен акцентом.
-      function renderHomeWeek(goal) {
-        const root = byId('homeWeek');
-        if (!root) return;
-        const pad = n => String(n).padStart(2, '0');
-        const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-        const byDate = new Map((state.daily || []).map(row => [String(row.date), Number(row.reports || 0)]));
-        const todayKey = keyOf(new Date());
-        const days = [];
-        for (let i = 6; i >= 0; i -= 1) {
-          const d = new Date(); d.setDate(d.getDate() - i);
-          const key = keyOf(d);
-          const value = key === todayKey ? Number(state.today?.reports || 0) : (byDate.get(key) || 0);
-          days.push({ key, value, label: new Intl.DateTimeFormat('ru-RU', { weekday:'short' }).format(d).replace('.', '').toUpperCase(), today: key === todayKey });
-        }
-        const max = Math.max(goal || 1, ...days.map(d => d.value), 1);
-        root.innerHTML = days.map(d => `<div class="hud-day${d.today ? ' today' : ''}" title="${esc(d.key)}: ${num(d.value)}">
-          <span>${d.value ? num(d.value) : ''}</span><div class="hud-day-track"><i style="height:${Math.round(d.value / max * 100)}%"></i></div><em>${esc(d.label)}</em></div>`).join('');
+      function renderHomeWeek(todayReports) {
+        const today = new Date();
+        const weekdayFormat = new Intl.DateTimeFormat('ru-RU', { weekday:'short' });
+        const rangeFormat = new Intl.DateTimeFormat('ru-RU', { day:'numeric', month:'long' });
+        const days = Array.from({ length: 7 }, (_, index) => {
+          const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + index);
+          const key = dayKey(date);
+          const isToday = index === 6;
+          return { date, key, value: isToday ? Number(todayReports || 0) : reportsForDate(key), isToday };
+        });
+        byId('homeWeekTotal').textContent = num(days.reduce((sum, day) => sum + day.value, 0));
+        byId('homeWeekRange').textContent = rangeFormat.formatRange(days[0].date, today);
+        byId('homeWeek').innerHTML = days.map(day => `<li class="report-day">
+          <time datetime="${day.key}"${day.isToday ? ' aria-current="date"' : ''} title="${esc(rangeFormat.format(day.date))}">${esc(weekdayFormat.format(day.date))}</time>
+          <strong>${num(day.value)}</strong>
+        </li>`).join('');
       }
 
       function renderHomeBlocks(today, total) {
@@ -3861,7 +3880,7 @@
         byId('tileTotal').textContent = num(total.reports);
         byId('tileAverage').textContent = num(average);
         byId('tileAverageNote').textContent = window.length ? `за ${countWord(window.length, ['день', 'дня', 'дней'])}` : 'данных пока нет';
-        renderHomeWeek(goal);
+        renderHomeWeek(today.reports);
 
         const popular = (state.popular || []).slice(0, 6), recent = (state.recent || []).slice(0, 6);
         byId('popularMeta').textContent = popular.length ? `топ ${popular.length}` : '';
@@ -4824,6 +4843,7 @@
       byId('overlayHotkey').addEventListener('click', () => beginHotkeyCapture('overlayHotkey'));
       byId('overlayHotkey').addEventListener('keydown', captureHotkey);
       byId('overlayHotkey').addEventListener('blur', () => { if (hotkeyCaptureTarget === 'overlayHotkey') finishHotkeyCapture(''); });
+      byId('overlaySizes').addEventListener('change', event => { overlaySizeDraft = event.target.value; });
       byId('overlayOpacity').addEventListener('input', () => { byId('overlayOpacityValue').textContent = `${byId('overlayOpacity').value}%`; });
       byId('saveOverlaySettings').onclick = () => sendOverlaySettings(true);
       byId('previewOverlay').onclick = () => { sendOverlaySettings(false); send({ cmd:'previewOverlay' }); };

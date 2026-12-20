@@ -51,6 +51,7 @@ async function main() {
             window.BinderHost = {
                 send(message) {
                     if (message.cmd === 'saveTrigger') window.lastTriggerSave = message;
+                    if (message.cmd === 'setOverlaySettings') window.lastOverlaySave = message;
                 },
                 copy(text) { window.lastCopied = text; return Promise.resolve(); },
                 on(callback) { window.deliver = callback; },
@@ -73,6 +74,18 @@ async function main() {
         await page.evaluate(() => window.deliver({ type: 'state', enabled: 0 }));
         assert.equal(await engine.getAttribute('aria-checked'), 'false');
         assert.equal(await page.locator('#engineLabel').textContent(), 'Выключена');
+        await page.evaluate(() => {
+            const today = new Date();
+            const daily = [69, 48, 48, 39, 0, 54, 100].map((reports, index) => {
+                const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + index);
+                const date = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short' }).format(day);
+                return { date, reports };
+            });
+            window.deliver({ type: 'state', daily, today: { reports: 22 } });
+        });
+        assert.equal(await page.locator('#homeWeekTotal').textContent(), '280');
+        assert.deepEqual(await page.locator('#homeWeek strong').allTextContents(), ['69', '48', '48', '39', '0', '54', '22']);
+        assert.equal(await page.locator('#homeWeek li:last-child time').getAttribute('aria-current'), 'date');
         for (const [width, height] of [[1440, 900], [1220, 790], [930, 620], [720, 520], [560, 400]]) {
             await page.setViewportSize({ width, height });
             for (const name of pages) {
@@ -97,6 +110,17 @@ async function main() {
                 }
             }
         }
+        const sizes = page.getByRole('group', { name: 'Размер окна' });
+        await sizes.getByRole('radio', { name: /Большой/ }).check();
+        await page.evaluate(() => window.deliver({ type: 'state', overlay: { hotkey: 'F7', size: 'normal', opacity: 96 } }));
+        assert.equal(await sizes.getByRole('radio', { name: /Большой/ }).isChecked(), true);
+        await page.locator('#saveOverlaySettings').click();
+        assert.equal(await page.evaluate(() => window.lastOverlaySave.size), 'large');
+        await sizes.getByRole('radio', { name: /Большой/ }).press('ArrowLeft');
+        assert.equal(await sizes.getByRole('radio', { name: /Обычный/ }).isChecked(), true);
+        await page.locator('#previewOverlay').click();
+        assert.equal(await page.evaluate(() => window.lastOverlaySave.size), 'normal');
+
         await page.evaluate(() => window.deliver({ type: 'navigate', view: 'triggers' }));
         await page.locator('#globalSearch').fill('test');
         const boxes = await page.locator('.trigger-head span').evaluateAll(cells => cells.map(cell => {
