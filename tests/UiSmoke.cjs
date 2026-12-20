@@ -75,6 +75,7 @@ async function main() {
         assert.equal(await engine.getAttribute('aria-checked'), 'false');
         assert.equal(await page.locator('#engineLabel').textContent(), 'Выключена');
         await page.evaluate(() => {
+            document.querySelector('[data-interface-mode="lite"]').click();
             const today = new Date();
             const daily = [69, 48, 48, 39, 0, 54, 100].map((reports, index) => {
                 const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + index);
@@ -89,7 +90,7 @@ async function main() {
         assert.equal(await page.locator('#homeTrendSeries circle').count(), 7);
         assert.equal(await page.locator('#homeTrendSeries').evaluate(series => series.getAnimations().length), 0);
 
-        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.locator('[data-interface-mode="normal"]').evaluate(button => button.click());
         for (const [view, series, counter, total] of [
             ['stats', '#statsTrendSeries', '#chartTotal', '358'],
             ['stats', '#statsTrendSeries', '#chartTotal', '358'],
@@ -120,7 +121,6 @@ async function main() {
                 document.querySelector(counter).textContent === total && !document.querySelector(series).getAnimations().length,
             { counter, total, series });
         }
-        await page.emulateMedia({ reducedMotion: 'reduce' });
         for (const [width, height] of [[1440, 900], [1220, 790], [930, 620], [720, 520], [560, 400]]) {
             await page.setViewportSize({ width, height });
             for (const name of pages) {

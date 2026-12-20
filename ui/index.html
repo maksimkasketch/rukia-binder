@@ -2070,7 +2070,7 @@
                     <section class="settings-section">
                       <div class="settings-section-head"><div><h3>Движение</h3><p>Можно отключить переходы на слабом компьютере.</p></div></div>
                       <div class="settings-choice-grid" id="interfaceModes" role="radiogroup" aria-label="Режим интерфейса">
-                        <button class="mode-option active" data-interface-mode="normal" role="radio" aria-checked="true"><i class="mode-radio"></i><span><strong>Плавно</strong><small>Короткие переходы и подсветка.</small></span></button>
+                        <button class="mode-option active" data-interface-mode="normal" role="radio" aria-checked="true"><i class="mode-radio"></i><span><strong>Плавно</strong><small>Графики и счётчики анимируются при открытии.</small></span></button>
                         <button class="mode-option" data-interface-mode="lite" role="radio" aria-checked="false"><i class="mode-radio"></i><span><strong>Без анимаций</strong><small>Мгновенная смена состояний.</small></span></button>
                       </div>
                     </section>
@@ -2341,7 +2341,6 @@
       let chartHoverIndex = -1;
       let reportEntrance = null, hasReportState = false;
       const reportCountFormats = [0, 1].map(maximumFractionDigits => new Intl.NumberFormat('ru-RU', { maximumFractionDigits }));
-      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
       let hotkeyCapturing = false, hotkeyCaptureTarget = '';
       let overlaySizeDraft = null;
       let customBoard = loadCustomBoard(), customDragId = '', customArrange = false, customQuery = '';
@@ -3892,7 +3891,7 @@
       function playReportEntrance(name) {
         if (name !== 'home' && name !== 'stats') return;
         stopReportEntrance();
-        if (reducedMotion.matches || interfaceMode === 'lite') return;
+        if (interfaceMode === 'lite') return;
         const view = byId(`view-${name}`);
         const series = byId(name === 'home' ? 'homeTrendSeries' : 'statsTrendSeries');
         const reveal = series.animate(
@@ -5183,7 +5182,6 @@
         renderAll();
         playReportEntrance('stats');
       });
-      reducedMotion.addEventListener('change', event => { if (event.matches) stopReportEntrance(); });
       byId('lineChart').addEventListener('pointermove', event => {
         const index = chartIndexFromPointer(event);
         if (index >= 0) showChartTooltip(index);
