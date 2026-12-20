@@ -565,7 +565,8 @@
     .settings-card > p { margin: 6px 0 20px; color: #696969; font-size: 10px; line-height: 1.55; }
     .field { margin-top: 13px; }
     .field label { display: block; margin-bottom: 7px; color: #8b8b8b; font-size: 10px; font-weight: 650; }
-    .field input { width: 100%; height: 39px; padding: 0 12px; border: 1px solid #272727; border-radius: 9px; outline: 0; background: #111111; color: white; font-size: 11px; user-select: text; }
+    .field :is(input, select) { width: 100%; height: 39px; padding: 0 12px; border: 1px solid #272727; border-radius: 9px; background: #111111; color: white; font-size: 11px; }
+    .field input { outline: 0; user-select: text; }
     .field input:focus { border-color: #404040; }
     .setting-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
     .hotkey-box { display: flex; align-items: center; justify-content: space-between; padding: 13px; border: 1px solid #222222; border-radius: 10px; background: #141414; }
@@ -1767,11 +1768,11 @@
           <div class="dashboard-column dashboard-aside">
           <article class="card engine-card hud-engine">
             <div class="engine-copy">
-              <div class="card-label">Подстановка текста</div>
-              <div class="card-value compact" id="engineLabel">Активен</div>
+              <div class="card-label" id="engineTitle">Работа биндера</div>
+              <div class="card-value compact" id="engineLabel">Включена</div>
               <div class="home-engine-meta"><b id="homeTriggerCount">0</b> триггеров · F8 открывает биндер</div>
             </div>
-            <button class="toggle on" id="engineToggle" role="switch" aria-checked="true" aria-label="Подстановка по триггерам"></button>
+            <button class="toggle on" id="engineToggle" role="switch" aria-checked="true" aria-labelledby="engineTitle"></button>
           </article>
           <article class="card login-card punishment-card">
             <div class="login-head">
@@ -2251,7 +2252,11 @@
       <input id="triggerOriginal" type="hidden">
       <div class="modal-fields">
         <div class="field"><label for="triggerKeyInput">Триггер</label><input id="triggerKeyInput" autocomplete="off" spellcheck="false" placeholder="Например: .привет"></div>
-        <div class="field"><label for="triggerCategoryInput">Категория</label><input id="triggerCategoryInput" list="triggerCategoryList" autocomplete="off" placeholder="Приветствие"><datalist id="triggerCategoryList"></datalist></div>
+        <div class="field"><label for="triggerCategorySelect">Категория</label><select id="triggerCategorySelect"></select></div>
+        <div class="field wide" id="triggerCustomCategory" hidden>
+          <label for="triggerCategoryInput">Название новой категории</label>
+          <input id="triggerCategoryInput" autocomplete="off" maxlength="60">
+        </div>
         <div class="field wide"><label for="triggerTextInput">Команда или текст ответа</label><textarea id="triggerTextInput" spellcheck="false" placeholder="Введите текст, который должен отправить биндер…"></textarea><div class="field-hint">Можно использовать {Enter}, {Space}, {Left N}, {rep}, %dis%, %gadis% и %zgadis%.</div></div>
       </div>
       <div class="setting-actions">
@@ -3880,7 +3885,7 @@
         byId('settingsTriggerCount').textContent = num(state.triggerCount);
         byId('engineToggle').classList.toggle('on', enabled);
         byId('engineToggle').setAttribute('aria-checked', String(enabled));
-        byId('engineLabel').textContent = enabled ? 'Включена' : 'На паузе';
+        byId('engineLabel').textContent = enabled ? 'Включена' : 'Выключена';
         byId('sidebarEngine').classList.toggle('enabled', enabled);
         byId('sidebarEngineLabel').textContent = enabled ? 'Триггеры включены' : 'Триггеры на паузе';
 
@@ -3917,7 +3922,6 @@
         if (!names.includes(category)) category = 'Все';
         byId('categoryRow').innerHTML = names.map(name => `<button class="category-chip ${category === name ? 'active' : ''}" data-category="${esc(name)}">${esc(name)} · ${name === 'Все' ? num(state.triggers.length) : num(counts.get(name))}</button>`).join('');
         byId('categoryRow').querySelectorAll('button').forEach(btn => btn.onclick = () => { category = btn.dataset.category; renderCategories(); renderTriggers(); });
-        byId('triggerCategoryList').innerHTML = names.slice(1).sort((a,b) => a.localeCompare(b, 'ru')).map(name => `<option value="${esc(name)}"></option>`).join('');
       }
 
       function renderTriggers() {
@@ -3936,7 +3940,16 @@
         byId('triggerModalTitle').textContent = editing ? 'Изменить триггер' : 'Новый триггер';
         byId('triggerOriginal').value = editing ? item.trigger : '';
         byId('triggerKeyInput').value = editing ? item.trigger : '';
-        byId('triggerCategoryInput').value = editing ? item.category : (category === 'Все' ? 'Прочее' : category);
+        const selected = (editing ? item.category : (category === 'Все' ? '' : category)) || 'Прочее';
+        const names = new Set(['Прочее', selected, ...state.triggers.map(trigger => trigger.category).filter(Boolean)]);
+        const categorySelect = byId('triggerCategorySelect');
+        categorySelect.replaceChildren(
+          ...Array.from(names).sort((a, b) => a.localeCompare(b, 'ru')).map(name => new Option(name, name)),
+          new Option('Новая категория…', '')
+        );
+        categorySelect.value = selected;
+        byId('triggerCustomCategory').hidden = true;
+        byId('triggerCategoryInput').value = '';
         byId('triggerTextInput').value = editing ? item.text : '';
         byId('deleteTriggerFromModal').hidden = !editing;
         showDialog(byId('triggerModal'), byId('triggerKeyInput'));
@@ -3948,9 +3961,11 @@
 
       function saveTriggerFromModal() {
         const trigger = byId('triggerKeyInput').value.trim();
-        const categoryValue = byId('triggerCategoryInput').value.trim() || 'Прочее';
+        const categoryInput = byId('triggerCategoryInput');
+        const categoryValue = byId('triggerCategorySelect').value || categoryInput.value.trim();
         const text = byId('triggerTextInput').value;
         if (!trigger) { toast('Введите сокращение триггера'); byId('triggerKeyInput').focus(); return; }
+        if (!categoryValue) { toast('Введите название новой категории'); categoryInput.focus(); return; }
         if (!text.trim()) { toast('Введите команду или текст ответа'); byId('triggerTextInput').focus(); return; }
         if (/[:\r\n\t]/.test(trigger)) { toast('В сокращении нельзя использовать двоеточие или перенос строки'); return; }
         send({ cmd: 'saveTrigger', original: byId('triggerOriginal').value, trigger, category: categoryValue, text });
@@ -4789,6 +4804,11 @@
       byId('newTrigger').onclick = () => openTriggerModal(null);
       byId('sideNewTrigger').onclick = () => { openView('triggers'); openTriggerModal(null); };
       byId('triggerModalClose').onclick = closeTriggerModal;
+      byId('triggerCategorySelect').onchange = event => {
+        const isCustom = !event.currentTarget.value;
+        byId('triggerCustomCategory').hidden = !isCustom;
+        if (isCustom) byId('triggerCategoryInput').focus();
+      };
       byId('cancelTrigger').onclick = closeTriggerModal;
       byId('saveTrigger').onclick = saveTriggerFromModal;
       byId('deleteTriggerFromModal').onclick = () => {

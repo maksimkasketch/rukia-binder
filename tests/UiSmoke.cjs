@@ -49,7 +49,9 @@ async function main() {
         await context.route(url => url.origin !== origin, route => route.fulfill({ status: 204, body: '' }));
         await page.addInitScript(() => {
             window.BinderHost = {
-                send() {},
+                send(message) {
+                    if (message.cmd === 'saveTrigger') window.lastTriggerSave = message;
+                },
                 copy(text) { window.lastCopied = text; return Promise.resolve(); },
                 on(callback) { window.deliver = callback; },
             };
@@ -59,8 +61,18 @@ async function main() {
         assert.equal(await page.locator('.shell').evaluate(element => getComputedStyle(element).getPropertyValue('--accent').trim()), '#c0b2ff');
         await page.evaluate(() => window.deliver({
             type: 'state', enabled: 1, gender: 'male',
-            triggers: [{ trigger: 'test', text: 'Тестовая строка', category: 'Прочее', uses: 0 }],
+            triggers: [
+                { trigger: 'test', text: 'Тестовая строка', category: 'Прочее', uses: 0 },
+                { trigger: '.банк', text: '/ctp 315 -277 54', category: 'Телепорты', uses: 0 },
+                { trigger: '.ответ', text: 'Ответ', category: 'Адм Ответы', uses: 0 },
+            ],
         }));
+        const engine = page.getByRole('switch', { name: 'Работа биндера' });
+        assert.equal(await engine.getAttribute('aria-checked'), 'true');
+        assert.equal(await page.locator('#engineLabel').textContent(), 'Включена');
+        await page.evaluate(() => window.deliver({ type: 'state', enabled: 0 }));
+        assert.equal(await engine.getAttribute('aria-checked'), 'false');
+        assert.equal(await page.locator('#engineLabel').textContent(), 'Выключена');
         for (const [width, height] of [[1440, 900], [1220, 790], [930, 620], [720, 520], [560, 400]]) {
             await page.setViewportSize({ width, height });
             for (const name of pages) {
@@ -108,6 +120,28 @@ async function main() {
         assert.equal(await page.locator('#triggerModalClose').evaluate(button => button === document.activeElement), true);
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('.modal:visible').count(), 0);
+
+        const categorySelect = page.getByLabel('Категория', { exact: true });
+        await page.locator('#triggerRows .edit-trigger').first().click();
+        assert.equal(await categorySelect.inputValue(), 'Прочее');
+        await categorySelect.selectOption('Телепорты');
+        await page.locator('#saveTrigger').click();
+        assert.deepEqual(await page.evaluate(() => window.lastTriggerSave), {
+            cmd: 'saveTrigger', original: 'test', trigger: 'test', category: 'Телепорты', text: 'Тестовая строка',
+        });
+        await page.keyboard.press('Escape');
+
+        await page.locator('#navToggle').click();
+        await page.locator('#sideNewTrigger').click();
+        await page.locator('#triggerKeyInput').fill('.новый');
+        await page.locator('#triggerTextInput').fill('Новый триггер');
+        await categorySelect.selectOption({ label: 'Новая категория…' });
+        await page.getByLabel('Название новой категории').fill('Свои ответы');
+        await page.locator('#saveTrigger').click();
+        assert.deepEqual(await page.evaluate(() => window.lastTriggerSave), {
+            cmd: 'saveTrigger', original: '', trigger: '.новый', category: 'Свои ответы', text: 'Новый триггер',
+        });
+        await page.keyboard.press('Escape');
 
         await page.evaluate(() => window.deliver({ type: 'navigate', view: 'items' }));
         await page.locator('#itemGrid .item-open-button').first().press('Enter');
