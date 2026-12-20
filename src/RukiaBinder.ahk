@@ -2106,6 +2106,7 @@ global G_UsageFile := ""
 global G_SettingsFile := ""
 global G_PunishmentFile := ""
 global G_Enabled := true
+global G_PasteTriggers := false
 global G_Gender := "male"
 global G_DailyGoal := 250
 global G_DailyGoals := Map()
@@ -2569,11 +2570,13 @@ G_DailyGoals[key] := Max(1, Min(9999, Round(pair[2] + 0)))
 G_DailyGoal := GoalForToday()
 }
 LoadSettings() {
+global G_PasteTriggers
 global G_SettingsFile, G_Enabled, G_DailyGoal, G_DailyGoals, G_Discord, G_GaDiscord, G_ZgaDiscord
 global G_Gender
 global G_PunishmentFile, G_PunishmentCommands, G_PunishmentCooldown
 global G_OverlayHotkey, G_OverlayHotkeyAhk, G_OverlaySize, G_OverlayOpacity, G_OverlayX, G_OverlayY
 G_Enabled := IniRead(G_SettingsFile, "binder", "enabled", "1") = "1"
+G_PasteTriggers := IniRead(G_SettingsFile, "binder", "pasteTriggers", "0") = "1"
 G_Gender := StrLower(Trim(IniRead(G_SettingsFile, "binder", "gender", "male"))) = "female" ? "female" : "male"
 SelectTriggerFiles()
 G_DailyGoal := Max(1, Min(9999, NumberOr(IniRead(G_SettingsFile, "binder", "dailyGoal", "250"), 250)))
@@ -3821,6 +3824,9 @@ SendReplacement(text) {
     return pos > StrLen(text) || SendLiteralText(SubStr(text, pos), target)
 }
 SendLiteralText(text, target) {
+    global G_PasteTriggers
+    if G_PasteTriggers
+        return PasteTriggerText(text, target)
     total := StrLen(text)
     ; Large custom templates can outrun the client even when SendInput accepts a batch.
     chunkSize := total > 2000 ? 160 : 500
@@ -3842,6 +3848,44 @@ SendLiteralText(text, target) {
             Sleep(pause)
     }
     return true
+}
+PasteTriggerText(text, target) {
+    previousCritical := A_IsCritical
+    Critical("On")
+    owned := false
+    try {
+        if !WinActive("ahk_id " target) || DllCall("GetOpenClipboardWindow", "ptr")
+            return false
+        sequence := DllCall("GetClipboardSequenceNumber", "uint")
+        original := ClipboardAll()
+        if DllCall("GetClipboardSequenceNumber", "uint") != sequence || !WinActive("ahk_id " target)
+            return false
+        A_Clipboard := text
+        sequence := DllCall("GetClipboardSequenceNumber", "uint")
+        owned := true
+        if !WinActive("ahk_id " target)
+            return false
+        SendInput("^v")
+        Sleep(220)
+        return WinActive("ahk_id " target) != 0
+    } catch {
+        return false
+    } finally {
+        if owned {
+            Loop 8 {
+                if DllCall("GetClipboardSequenceNumber", "uint") != sequence
+                    break
+                try {
+                    if !DllCall("GetOpenClipboardWindow", "ptr") {
+                        A_Clipboard := original
+                        break
+                    }
+                }
+                Sleep(25)
+            }
+        }
+        Critical(previousCritical)
+    }
 }
 CopyToClipboard(sender, id, text) {
     if !RegExMatch(id, "^\d{1,12}$")
@@ -3910,11 +3954,13 @@ if G_Core
 G_Core.PostWebMessageAsString(BuildStateJson(includeTriggers))
 }
 BuildStateJson(includeTriggers := true) {
+global G_PasteTriggers
 global G_Enabled, G_DailyGoals, G_Discord, G_GaDiscord, G_ZgaDiscord, G_Triggers, G_StartedAt
 global G_CustomTriggers, G_DeletedTriggers, G_Gender
 payload := Map(
 "type", includeTriggers ? "state" : "stats",
 "enabled", G_Enabled ? 1 : 0,
+"pasteTriggers", G_PasteTriggers ? 1 : 0,
 "goal", GoalForToday(),
 "goals", G_DailyGoals,
 "settings", Map("discord", G_Discord, "gadis", G_GaDiscord, "zgadis", G_ZgaDiscord, "gender", G_Gender),
@@ -4037,6 +4083,7 @@ WebCommand(raw) {
     return ""
 }
 RouteMessage(raw, cmd) {
+global G_PasteTriggers, G_SettingsFile
 global G_TunePanelShown
 global G_Gui, G_Enabled, G_DailyGoal, G_DailyGoals, G_Discord, G_GaDiscord, G_ZgaDiscord, G_TriggerFile
 if cmd = "ready" {
@@ -4050,6 +4097,15 @@ case "close": HideBinder()
 }
 } else if cmd = "toggleEnabled" {
 ToggleEnabled()
+} else if cmd = "setTriggerPasteMode" {
+    enabled := JsonNumberField(raw, "enabled", 0) = 1
+    try {
+        IniWrite(enabled ? "1" : "0", G_SettingsFile, "binder", "pasteTriggers")
+        G_PasteTriggers := enabled
+    } catch {
+        PushSystemResult(false, "Не удалось сохранить способ подстановки")
+    }
+    PushState(false)
 } else if cmd = "setGender" {
 SetTriggerGender(JsonStringField(raw, "gender"))
 } else if cmd = "setSettings" {

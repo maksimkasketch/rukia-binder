@@ -2149,6 +2149,13 @@
                     <section class="settings-section"><div class="settings-section-head"><div><h3>База триггеров</h3><p>Исходный список не удаляется: сбрасываются только добавленные вручную правки.</p></div></div><div class="settings-actions"><button class="secondary-button" id="openTriggerFile">Открыть файл</button><button class="secondary-button" id="resetTriggerChanges">Сбросить правки</button></div></section>
                     <section class="settings-section"><div class="settings-section-head"><div><h3>Горячие клавиши</h3><p>Быстрый доступ к окну биндера и меню поверх игры.</p></div></div><div class="key-list"><div class="key-row"><span>Открыть / скрыть биндер</span><kbd>F8</kbd></div><div class="key-row"><span>Быстрое меню</span><kbd id="settingsOverlayHotkey">F7</kbd></div></div></section>
                   </div>
+                  <section class="settings-section">
+                    <div class="settings-section-head"><div><h3>Подстановка триггеров</h3></div></div>
+                    <div class="custom-enable-row custom-option-row">
+                      <div><b>Вставка через Ctrl+V</b><span>Включите, если текст в игре печатается медленно. Биндер временно использует буфер обмена, затем восстанавливает его.</span></div>
+                      <button class="toggle" type="button" id="triggerPasteToggle" role="switch" aria-label="Вставка через Ctrl+V" aria-checked="false"></button>
+                    </div>
+                  </section>
                   <section class="settings-section" id="overlaySettingsSection">
                     <div class="settings-section-head"><div><h3>Быстрое меню поверх игры</h3><p>Окно с поиском, фильтрами правил и быстрыми действиями. Перетащите его за верхнюю панель, чтобы изменить положение.</p></div></div>
                     <fieldset class="overlay-sizes" id="overlaySizes">
@@ -3979,6 +3986,9 @@
         byId('settingsTriggerCount').textContent = num(state.triggerCount);
         byId('engineToggle').classList.toggle('on', enabled);
         byId('engineToggle').setAttribute('aria-checked', String(enabled));
+        const pasteEnabled = Boolean(Number(state.pasteTriggers));
+        byId('triggerPasteToggle').classList.toggle('on', pasteEnabled);
+        byId('triggerPasteToggle').setAttribute('aria-checked', String(pasteEnabled));
         byId('engineLabel').textContent = enabled ? 'Включена' : 'Выключена';
         byId('sidebarEngine').classList.toggle('enabled', enabled);
         byId('sidebarEngineLabel').textContent = enabled ? 'Триггеры включены' : 'Триггеры на паузе';
@@ -4822,6 +4832,7 @@
       });
       byId('titleDrag').addEventListener('pointerdown', e => { if (e.button === 0) send({ cmd:'window', action:'drag' }); });
       byId('engineToggle').onclick = () => send({ cmd:'toggleEnabled' });
+      byId('triggerPasteToggle').onclick = () => send({ cmd:'setTriggerPasteMode', enabled:Number(!Number(state.pasteTriggers)) });
       byId('weaponSearch').addEventListener('input', () => renderWeapons());
       byId('weaponOriginSelect').addEventListener('change', e => { weaponOrigin = e.target.value; renderWeapons(); });
       byId('weaponSortSelect').addEventListener('change', e => { weaponSort = e.target.value; renderWeapons(); });

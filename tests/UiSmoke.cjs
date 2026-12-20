@@ -52,6 +52,7 @@ async function main() {
                 send(message) {
                     if (message.cmd === 'saveTrigger') window.lastTriggerSave = message;
                     if (message.cmd === 'setOverlaySettings') window.lastOverlaySave = message;
+                    if (message.cmd === 'setTriggerPasteMode') window.lastTriggerPasteMode = message.enabled;
                 },
                 copy(text) { window.lastCopied = text; return Promise.resolve(); },
                 on(callback) { window.deliver = callback; },
@@ -152,6 +153,14 @@ async function main() {
             }
         }
         const sizes = page.getByRole('group', { name: 'Размер окна' });
+        const pasteToggle = page.getByRole('switch', { name: 'Вставка через Ctrl+V' });
+        assert.equal(await pasteToggle.getAttribute('aria-checked'), 'false');
+        await pasteToggle.click();
+        assert.equal(await page.evaluate(() => window.lastTriggerPasteMode), 1);
+        await page.evaluate(() => window.deliver({ type: 'state', pasteTriggers: 1 }));
+        assert.equal(await pasteToggle.getAttribute('aria-checked'), 'true');
+        await pasteToggle.click();
+        assert.equal(await page.evaluate(() => window.lastTriggerPasteMode), 0);
         await sizes.getByRole('radio', { name: /Большой/ }).check();
         await page.evaluate(() => window.deliver({ type: 'state', overlay: { hotkey: 'F7', size: 'normal', opacity: 96 } }));
         assert.equal(await sizes.getByRole('radio', { name: /Большой/ }).isChecked(), true);
