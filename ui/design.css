@@ -297,7 +297,8 @@ body.hud {
 }
 .overlay-size:hover { border-color: var(--muted); }
 .overlay-size:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
-.overlay-size input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+.overlay-size input { width: 15px; height: 15px; margin: 0; }
+.overlay-size input, #overlayOpacity { accent-color: var(--accent); }
 .overlay-size b, .overlay-size small { display: block; overflow-wrap: anywhere; }
 .overlay-size b { color: var(--ink); font-size: 13px; font-weight: 650; }
 .overlay-size small { color: var(--muted); font: 500 11px/1.4 var(--font-code); }
