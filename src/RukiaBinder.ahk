@@ -1,7 +1,7 @@
 ﻿;@Ahk2Exe-SetMainIcon RukiaBinder.ico
 ;@Ahk2Exe-SetProductName Rukia Binder
 ;@Ahk2Exe-SetDescription Rukia Binder
-;@Ahk2Exe-SetVersion 3.29.0.0
+;@Ahk2Exe-SetVersion 3.30.0.0
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 #Warn All, Off
@@ -2148,7 +2148,7 @@ global G_TuneRunning := false
 global G_TuneTarget := 0
 global G_TuneLoopActive := false
 global G_TunePanelShown := false
-global G_AppVersion := "3.29"
+global G_AppVersion := "3.30"
 global G_BuildTag := G_AppVersion
 global G_UpdateRepo := "maksimkasketch/rukia-binder"
 global G_UpdateAuto := true

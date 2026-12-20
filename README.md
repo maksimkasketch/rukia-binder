@@ -30,4 +30,4 @@ npm test --prefix tests
 - Парсер JSON — [thqby/ahk2_lib, 06aed7a](https://github.com/thqby/ahk2_lib/tree/06aed7a1c42f754dfcb67962d055311a480d0848), [лицензия MIT](src/lib/JSON.LICENSE).
 - Среда выполнения в EXE — [AutoHotkey v2.0.19](https://github.com/AutoHotkey/AutoHotkey/tree/v2.0.19). Компилятор — [Ahk2Exe 1.1.37.02a2](https://github.com/AutoHotkey/Ahk2Exe/tree/Ahk2Exe1.1.37.02a2).
 
-[Заметки к v3.29](docs/v3.29.md) · [Заметки к v3.28](docs/v3.28.md) · [Заметки к v3.27](docs/v3.27.md)
+[Заметки к v3.30](docs/v3.30.md) · [Заметки к v3.29](docs/v3.29.md) · [Заметки к v3.28](docs/v3.28.md) · [Заметки к v3.27](docs/v3.27.md)

@@ -92,6 +92,9 @@ async function main() {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         for (const [view, series, counter, total] of [
             ['stats', '#statsTrendSeries', '#chartTotal', '358'],
+            ['stats', '#statsTrendSeries', '#chartTotal', '358'],
+            ['home', '#homeTrendSeries', '#homeWeekTotal', '280'],
+            ['stats', '#statsTrendSeries', '#chartTotal', '358'],
             ['home', '#homeTrendSeries', '#homeWeekTotal', '280'],
         ]) {
             const result = await page.evaluate(async ({ view, series, counter }) => {
@@ -237,12 +240,12 @@ async function main() {
         await page.locator('#globalSearch').fill('дрон');
         await page.locator('[data-guide="cooldowns"] [data-open-topic]').click();
         assert.match(await page.locator('#topicBody').textContent(), /30 секунд.*1 минута/);
-        const update = { version: '3.29', auto: 1, compiled: 1, state: 'available', latest: '3.30', notes: 'Тестовое обновление' };
+        const update = { version: '3.30', auto: 1, compiled: 1, state: 'available', latest: '3.31', notes: 'Тестовое обновление' };
         await page.evaluate(update => window.deliver({ type: 'state', update }), update);
         assert.equal(await page.locator('#updateModal').isVisible(), false);
         await page.keyboard.press('Escape');
         await page.locator('#updateModal').waitFor();
-        assert.match(await page.locator('#updateModalTitle').textContent(), /3\.30/);
+        assert.match(await page.locator('#updateModalTitle').textContent(), /3\.31/);
         await page.locator('#updateModalLater').click();
         assert.equal(await page.locator('#updateNotice').isVisible(), true);
         await page.locator('#updateNotice').click();
